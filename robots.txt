@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
+Disallow: /montaje
+Disallow: /montaje/
 
 Sitemap: https://blinckybillkeukens.nl/sitemap.xml
