@@ -1,4 +1,4 @@
-import {cornerLegDepth, rect, tiles} from './geometry.js';
+import {cornerLegDepth, rect, rotatePlan, tiles} from './geometry.js';
 import {fixtureCutout} from './fixtures.js';
 
 // Generic visual defaults. CAD/production values must come from the selected
@@ -13,6 +13,12 @@ export const PREVIEW_SURFACES = Object.freeze({
 });
 
 const TOP_KINDS = new Set(['door', 'door2', 'draw', 'drawerDoor', 'nicheBase', 'sink', 'oven', 'hob', 'corner', 'blind', 'dish', 'openBase']);
+const INTEGRATED_DEFAULT = new Set(['dish60','dish45','fridge60']);
+const CHOICE_TYPES = new Set([...INTEGRATED_DEFAULT,'washer60','dryer60','underCool60','fridge90']);
+const TALL_KINDS = new Set(['tall','nicheTower']);
+export const applianceToeKickChoice = type => CHOICE_TYPES.has(type);
+export const applianceToeKick = item => applianceToeKickChoice(item.type)
+  && (item.plinthSupport ?? INTEGRATED_DEFAULT.has(item.type));
 const fixed = value => Math.round(value * 1000);
 const finiteOr = (value, fallback) => Number.isFinite(value) ? value : fallback;
 const resolve = (option, item, fallback) => finiteOr(typeof option === 'function' ? option(item) : option, fallback);
@@ -61,35 +67,69 @@ export function buildSurfaces(items, dimensions, catalog, colors, emit, options 
     return groups.get(key);
   };
 
+  const supports = [];
   for (const item of items) {
     const kind = catalog[item.type]?.[4];
-    if (!kind || !(item.surfaceSupport ?? (item.type === "fitFiller" || TOP_KINDS.has(kind)))) continue;
+    if (!kind) continue;
     const [w, h, d] = dimensions(item);
     if (![w, h, d, item.x, item.z].every(Number.isFinite) || Math.min(w, h, d) <= 0) continue;
+    const topSupport = item.surfaceSupport ?? (item.type === 'fitFiller' || TOP_KINDS.has(kind));
     const leg = kind === 'corner' ? cornerLegDepth(w, d, resolve(options.cornerLeg, item, 0.56)) : 0;
     const kick = Math.max(0, get('plinthHeight', item));
-    const topY = h + (kind === 'dish' ? 0 : kick);
-    const finish = Object.hasOwn(colors, item.top) ? item.top : 'oak';
-    const top = group('worktop', topY, get('worktopThickness', item), finish, colors[finish] ?? '#aa8258');
-    if (top) {
-      top.rects.push(...asRects(item, outline(w, d, kind, leg,
-        Math.max(0, get('worktopOverhang', item)), Math.max(0, get('worktopBackOverhang', item)))));
-      const hole = componentCutout(item, kind, w, h, d);
-      if (hole) {
-        if (!holesByPlane.has(top.y)) holesByPlane.set(top.y, []);
-        holesByPlane.get(top.y).push(hole);
+    if (topSupport) {
+      const topY = h + (kind === 'dish' ? 0 : kick);
+      const finish = Object.hasOwn(colors, item.top) ? item.top : 'oak';
+      const top = group('worktop', topY, get('worktopThickness', item), finish, colors[finish] ?? '#aa8258');
+      if (top) {
+        top.rects.push(...asRects(item, outline(w, d, kind, leg,
+          Math.max(0, get('worktopOverhang', item)), Math.max(0, get('worktopBackOverhang', item)))));
+        const hole = componentCutout(item, kind, w, h, d);
+        if (hole) {
+          if (!holesByPlane.has(top.y)) holesByPlane.set(top.y, []);
+          holesByPlane.get(top.y).push(hole);
+        }
       }
     }
 
-    // Freestanding dishwasher preview reaches the floor; there is no cabinet
-    // plinth under it. A modeled integrated dishwasher can opt in explicitly.
-    if (item.plinthSupport ?? kind !== 'dish') {
-      const plinth = group('plinth', 0, kick, 'kick', '#353733');
-      const usableDepth = kind === 'corner' ? leg : d;
-      const back = limited(get('plinthBackRecess', item), usableDepth / 4);
-      const front = limited(get('plinthRecess', item), usableDepth / 2);
-      plinth?.rects.push(...asRects(item, outline(w, d, kind, leg, -front, -back)));
+    // Worktop support and toe-kick support are independent. Integrated
+    // floor-standing appliances reserve a plinth zone; a tall column
+    // has a toe-kick but must never add a countertop above its top.
+    const appliance = applianceToeKickChoice(item.type);
+    const tall = TALL_KINDS.has(kind);
+    const base = topSupport && kind !== 'dish';
+    if (!(appliance ? applianceToeKick(item) : (item.plinthSupport ?? (tall || base)))) continue;
+    const depth = finiteOr(options.plinthDepth?.(item),d);
+    const usableDepth = kind === 'corner' ? leg : depth;
+    const back = limited(get('plinthBackRecess', item), usableDepth / 4);
+    const front = limited(get('plinthRecess', item), usableDepth / 2);
+    const [x,z] = rotatePlan(item.x,item.z,-item.r);
+    supports.push({item,kind,w,depth,leg,kick,x,z,back,front,extend:appliance || tall});
+  }
+
+  for (const a of supports) {
+    const plinth = group('plinth',0,a.kick,'kick','#353733');
+    let front = a.front;
+    if (a.extend) {
+      // If a deeper fridge/column touches the standard run, align its
+      // visible face to the neighbour without changing the cabinet envelope.
+      // Keep genuine gaps, turns, height steps and different back lines.
+      const linked = [a], visited = new Set(linked);
+      for (let i=0; i<linked.length; i++) {
+        const b=linked[i];
+        if (!b.extend && b!==a) continue;
+        for (const c of supports) {
+          if (visited.has(c) || c.kind==='corner' || ((a.item.r-c.item.r)%4)!==0 ||
+              fixed(a.kick)!==fixed(c.kick) ||
+              Math.abs(b.z-b.depth/2 - (c.z-c.depth/2)) > 0.00100001 ||
+              Math.abs(Math.abs(b.x-c.x) - (b.w+c.w)/2) > 0.00050001) continue;
+          visited.add(c);
+          linked.push(c);
+        }
+      }
+      const recessedPlane = Math.min(...linked.map(b=>b.z + b.depth/2 - b.front));
+      front = Math.max(front,Math.min(a.depth-a.back-0.001,a.z+a.depth/2-recessedPlane));
     }
+    plinth?.rects.push(...asRects(a.item,outline(a.w,a.depth,a.kind,a.leg,-front,-a.back)));
   }
 
   for (const g of groups.values()) {

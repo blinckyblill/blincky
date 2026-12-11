@@ -83,3 +83,14 @@ No source drawing, catalogue image or installation prescriptions are embedded.
 
 Acceptance: `node --test studio-next/tests/*.test.mjs`, and `python3 studio-next/tests/browser_installer.py` from repository root
 (Playwright/Chromium as for the smoke test). Set `INSTALLER_PDF` to an output path to inspect the synthetic print.
+
+### Appliance plinths
+
+The generic start layout models the 60 cm fridge column and 45/60 cm dishwashers as integrated by default,
+including saved projects that predate the optional `plinthSupport` field. The project keeps its original
+cabinet coordinates and outer sizes. Select a supported appliance and toggle **Plint bij inbouwapparaat**
+to change the preview; freestanding laundry and fridge models have no plinth by default.
+End extensions align to a touching compatible run at the same plinth height; a real gap is not filled.
+Tall cabinets get a plinth independently of countertop generation. This does not model door sweep,
+ventilation openings, or particular appliance installation dimensions. Follow the actual cabinet/appliance
+installation drawings, not the sketch, before fitting. Browser regression: `python3 studio-next/tests/browser_plinth.py`.

@@ -30,7 +30,11 @@ import {
   wallTiles,
   openingBlocker,
 } from "./openings.js";
-import { buildSurfaces } from "./surfaces.js";
+import {
+  buildSurfaces,
+  applianceToeKick,
+  applianceToeKickChoice,
+} from "./surfaces.js";
 import {
   scanPlanes,
   floorCandidate,
@@ -888,7 +892,9 @@ function stepSize(i, n) {
   setSize(sz);
 }
 function cabinet(a) {
-  const [w, h, d] = dimensions(a),
+  const [w, height, d] = dimensions(a),
+    appliancePlinth = applianceToeKick(a) ? plinthHeight(a) : 0,
+    h = height - appliancePlinth,
     kind = catalog[a.type][4];
   const wall = kind.startsWith("wall"),
     tall = kind === "tall",
@@ -896,7 +902,7 @@ function cabinet(a) {
       wall || kind === "worktop"
         ? mount(a)
         : [...FLOOR_APPLIANCES, "side"].includes(kind)
-          ? 0
+          ? appliancePlinth
           : plinthHeight(a);
   const g = new T.Group();
   g.userData.id = a.id;
@@ -911,7 +917,7 @@ function cabinet(a) {
     return g;
   }
   if (kind === "nicheBase" || kind === "nicheTower") {
-    drawNicheCabinet(g, a, [w, h, d], kind);
+    drawNicheCabinet(g, a, [w, h, d]);
     return g;
   }
   if (kind === "worktop") {
@@ -1286,7 +1292,6 @@ function cabinet(a) {
     }
   } else panel(w - 0.012, h - 0.008, 0, h / 2, a.handle, true);
   if (!wall) {
-    if (tall) box(g, w - 0.017, 0.12, d - 0.08, 0, -0.06, -0.035, "#353733");
     if (!tall) {
       if (kind === "hob") {
         box(g, w * 0.9, 0.008, d * 0.76, 0, h + 0.042, 0.01, "#16191b", 0.25);
@@ -1351,7 +1356,7 @@ function cabinet(a) {
   addFixtureMeshes(g, a, [w, h, d], kind, h + WORKTOP_THICKNESS);
   return g;
 }
-function drawNicheCabinet(g, a, [w, h, d], kind) {
+function drawNicheCabinet(g, a, [w, h, d]) {
   const extraDepth = clearanceDimensions(a)[2] - d;
   const rec = itemRecord(a);
   const apertures = nichePreviewParts(a, rec);
@@ -1407,20 +1412,6 @@ function drawNicheCabinet(g, a, [w, h, d], kind) {
       "#77736d",
     );
   }
-  if (kind === "nicheTower") {
-    const plinth = plinthHeight(a);
-    if (plinth > 0)
-      box(
-        g,
-        w - 0.012,
-        plinth,
-        Math.max(0.05, d - 0.08),
-        0,
-        -plinth / 2,
-        -0.035,
-        "#353733",
-      );
-  }
 }
 function addFixtureMeshes(g, a, dims, kind, top) {
   for (const p of fixtureParts(a, dims, kind))
@@ -1439,7 +1430,12 @@ function refreshSurfaces() {
       const m = box(generated, w, h, d, x, y, z, color);
       m.raycast = () => {};
     },
-    { plinthHeight, cornerLeg, worktopThickness: WORKTOP_THICKNESS },
+    {
+      plinthHeight,
+      cornerLeg,
+      plinthDepth: (a) => clearanceDimensions(a)[2],
+      worktopThickness: WORKTOP_THICKNESS,
+    },
   );
 }
 function rebuild() {
@@ -1711,6 +1707,8 @@ function updateUI() {
   renderCatalogDetails(a);
   renderPositionTools(a);
   renderNicheTools(a);
+  $("appliancePlinthField").hidden = !a || !applianceToeKickChoice(a.type);
+  $("appliancePlinth").checked = !!a && applianceToeKick(a);
   renderExtraParts();
   refreshInstaller(a);
   renderFixtureControls(a);
@@ -2085,6 +2083,11 @@ function validate(s) {
         a.kick > 250)
     )
       throw Error("Ongeldig montageblad.");
+    if (
+      a.plinthSupport !== undefined &&
+      (typeof a.plinthSupport !== "boolean" || !applianceToeKickChoice(a.type))
+    )
+      throw Error("Ongeldige apparaatplint.");
     if (a.size !== undefined && !validDimensions(a, a.size))
       throw Error("Ongeldige kastmaat.");
     if (
@@ -3818,6 +3821,15 @@ function wireLayoutTools() {
     b.onclick = () => goToStep(b.dataset.studioStep);
   }
 
+  $("appliancePlinth").onchange = (e) => {
+    const a = selectedItem();
+    if (!a || !applianceToeKickChoice(a.type)) return;
+    a.plinthSupport = e.target.checked;
+    rebuild();
+    msg(
+      a.plinthSupport ? "Apparaatplint zichtbaar." : "Apparaatplint verborgen.",
+    );
+  };
   $("fixturePrimary").onchange = (e) =>
     selectFixture("primary", e.target.value || null);
   $("fixtureFaucet").onchange = (e) =>
@@ -3895,12 +3907,13 @@ function installerPiece(a) {
   // Exclude models that have distinct clearance and visual depths for now.
   if (Math.abs(clearanceDimensions(a)[2] - d) > 0.00001) return null;
   const isDish = catalog[a.type][4] === "dish";
+  const appliancePlinth = isDish && applianceToeKick(a) ? plinthHeight(a) : 0;
   return {
     ...a,
     w,
-    h,
+    h: h - appliancePlinth,
     d,
-    y: isDish ? 0 : plinthHeight(a),
+    y: isDish ? appliancePlinth : plinthHeight(a),
     endSupport: !isDish,
   };
 }

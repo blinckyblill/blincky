@@ -18,6 +18,11 @@ const catalog = {
   hob: spec('hob'),
   corner: spec('corner', 1, 0.72, 1),
   tall: spec('tall', 0.6, 2.08),
+  fridge60: spec('fridge',0.6,1.9,0.6),
+  fridge90: spec('fridge',0.9,1.85,0.72),
+  washer60: spec('laundry',0.6,0.85,0.58),
+  nicheTower: spec('nicheTower',0.6,2.08,0.566),
+  dish60: spec('dish',0.6,0.84,0.56),
   dishwasher: spec('dish', 0.6, 0.84, 0.56),
   open: spec('openBase'),
   verified: spec('door', 0.6, 0.78, 0.566),
@@ -174,4 +179,49 @@ test('independent sink selection cuts the generated worktop on a rotated host', 
   assert.equal(area(top),600*560-460*380);
   assert.equal(includes(top,1225,800),false);
   assert.equal(includes(top,950,800),true);
+});
+
+test('straight starter has one continuous kick across base, integrated dishwasher and fridge column in every rotation', () => {
+  for (const r of [0,1,2,3]) {
+    const shift=(type,x,z)=>{
+      const [rx,rz]=rotatePlan(x,z,r);
+      return item(type,rx,rz,r);
+    };
+    const kitchen = [shift('fridge60',-.6,.3),shift('dish60',0,.28),shift('base',.6,.28)];
+    const all=surfaces(kitchen);
+    const kick=boxes(all,'plinth');
+    assert.equal(kick.length,1);
+    nearly(r%2 ? kick[0].d : kick[0].w,1.8);
+    nearly(r%2 ? kick[0].w : kick[0].d,.48);
+    const tops=boxes(all,'worktop');
+    assert.equal(tops.length,1);
+    nearly(r%2 ? tops[0].d : tops[0].w,1.2);
+    nearly(tops[0].y-tops[0].h/2,.84);
+  }
+});
+
+test('free-standing washer and fridge are open to the floor; integrated washer can opt in', () => {
+  const clean=[item('fridge90',-.75,.36),item('washer60',0,.29),item('base',.6,.28)];
+  assert.deepEqual(bounds(surfaces(clean),'plinth'),[range(300,900,5,485)]);
+  clean[1].plinthSupport=true;
+  assert.deepEqual(bounds(surfaces(clean),'plinth'),[range(-300,900,5,485)]);
+  assert.equal(boxes(surfaces(clean),'worktop').length,1); // no phantom top on laundry
+  assert.deepEqual(bounds(surfaces([item('dish60',0,.28,0,{plinthSupport:false})]),'plinth'),[]);
+  assert.deepEqual(bounds(surfaces([item('fridge60',0,.3,0,{plinthSupport:false})]),'plinth'),[]);
+});
+
+test('generic and verified tall cabinets get a plinth but no countertop', () => {
+  const isolated=[item('tall',0,.28),item('nicheTower',.6,.294)];
+  const all=surfaces(isolated,{plinthHeight:a=>a.type==='tall'?.12:.17,plinthDepth:a=>a.type==='nicheTower'?.588:.56});
+  assert.equal(boxes(all,'worktop').length,0);
+  assert.deepEqual(boxes(all,'plinth').map(a=>a.h),[.12,.17]);
+  assert.deepEqual(boxes(all,'plinth')[1].boundsMm,range(300,900,5,513));
+});
+
+test('a two-millimetre gap is not bridged when the fridge neighbours differ in depth', () => {
+  const all=surfaces([item('fridge60',0,.3),item('base',.602,.28)]);
+  const kick=bounds(all,'plinth');
+  assert.equal(kick.length,2);
+  assert.ok(kick.some(r=>r.x0===-300 && r.x1===300 && r.z1===525));
+  assert.ok(kick.some(r=>r.x0===302 && r.x1===902 && r.z1===485));
 });

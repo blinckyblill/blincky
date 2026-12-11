@@ -1,5 +1,11 @@
 (() => {
   const ro = {
+      "Plint bij inbouwapparaat": "Plintă pentru aparat încorporat",
+      "Laat uit voor vrijstaande apparaten. Controleer inbouw en ventilatie bij de fabrikant.":
+        "Lasă debifat pentru aparate independente. Verifică montajul și ventilația în instrucțiunile producătorului.",
+      "Apparaatplint zichtbaar.": "Plinta aparatului este vizibilă.",
+      "Apparaatplint verborgen.": "Plinta aparatului este ascunsă.",
+      "Ongeldige apparaatplint.": "Setare de plintă nevalidă.",
       "Passend maken wissen": "Elimină potrivirea și panourile ei",
       "Probeer 3100 mm met vijf kasten":
         "Încearcă exemplul: 5 corpuri, 3100 mm",
