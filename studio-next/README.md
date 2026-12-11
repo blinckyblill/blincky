@@ -106,3 +106,17 @@ not taken from a photograph or a manufacturer's drawing. Thickness is visual onl
 the CSV. This does not certify door or handle swing, identify internal corner hardware, or replace
 site-measured dimensions. No client images or drawings are bundled.
 Acceptance: `python3 studio-next/tests/browser_corner.py` (same Playwright setup as above).
+
+### Save → technical drawings and 3D
+
+**Save** stores the existing JSON project locally, then opens the plan and elevations of that
+same design. The **Technische tekening** button also opens a preview from the current project.
+The optional room height is stored in the project (default 2,650 mm; older JSON remains readable).
+Views are from inside each named wall, using the finished floor as height zero. Parts within
+30 mm of their facing wall enter its elevation; islands and off-wall pieces stay on the top view.
+The drawing uses the actual model widths, mount levels and generated worktop/plinth geometry,
+with schematic door/front details and no inferred wiring, cutting dimensions or hardware clearances.
+The same project is framed with a separate 3D camera; JPG import/export of project data is not required.
+Use **Print or save as PDF** for the plan, rendered image, and nonempty walls; **Download 3D image**
+saves the JPG separately. A device without WebGL still gets the same vector drawings, without a false 3D screenshot.
+Acceptance: `python3 studio-next/tests/browser_technical.py` (see Playwright setup above).

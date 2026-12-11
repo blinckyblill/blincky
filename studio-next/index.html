@@ -657,6 +657,171 @@
           break-inside: avoid;
         }
       }
+      #technicalReport {
+        margin: 1.4rem auto 2.5rem;
+        max-width: 76rem;
+        background: #fff;
+        color: #213946;
+        border: 1px solid #cad7d9;
+      }
+      #technicalReport[hidden] {
+        display: none;
+      }
+      .technical-bar,
+      .technical-cover,
+      .technical-tabs,
+      .technical-elevation {
+        padding: clamp(1rem, 3vw, 2rem);
+      }
+      .technical-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.55rem;
+        padding-block: 0.85rem;
+        background: #e9f1f0;
+        border-bottom: 1px solid #cad7d9;
+      }
+      .technical-bar strong {
+        margin-right: auto;
+        font-size: 1rem;
+      }
+      #technicalReport h2 {
+        font-size: clamp(1.7rem, 4vw, 2.6rem);
+        margin: 0.2em 0;
+        letter-spacing: -0.025em;
+      }
+      #technicalReport h3 {
+        font-size: 1.1rem;
+        text-transform: none;
+        color: #213946;
+        letter-spacing: 0;
+        margin: 0 0 0.4em;
+      }
+      .technical-kicker {
+        color: #496065;
+        font-weight: 750;
+        letter-spacing: 0.13em;
+        font-size: 0.78rem;
+      }
+      .technical-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.9rem;
+      }
+      .technical-grid figure {
+        margin: 0;
+        padding: 0.8rem;
+        border: 1px solid #cad7d9;
+        min-width: 0;
+      }
+      .technical-grid figcaption {
+        font-size: 0.94rem;
+        font-weight: 700;
+      }
+      .technical-grid svg,
+      .technical-grid img,
+      .technical-elevation svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .technical-grid img {
+        margin-top: 0.5rem;
+      }
+      .technical-measure {
+        font-weight: 700;
+      }
+      .technical-warning {
+        color: #8c4a26;
+      }
+      .technical-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        border-top: 1px solid #cad7d9;
+        padding-block: 0.75rem;
+        background: #f3f6f7;
+      }
+      .technical-tabs button[aria-pressed="true"] {
+        color: white;
+        background: #213946;
+      }
+      .technical-elevation[data-active="false"] {
+        display: none;
+      }
+      .technical-table-wrap {
+        overflow-x: auto;
+        max-width: 100%;
+      }
+      .technical-elevation table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.88rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .technical-elevation th,
+      .technical-elevation td {
+        border-bottom: 1px solid #c7d7da;
+        padding: 0.35em 0.46em;
+        text-align: left;
+      }
+      .technical-elevation th {
+        background: #edf2f2;
+      }
+      @media (max-width: 700px) {
+        .technical-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      @media print {
+        body.print-technical {
+          display: block;
+          height: auto;
+          overflow: visible;
+          background: white;
+        }
+        body.print-technical > :not(#technicalReport),
+        body.print-technical .technical-bar,
+        body.print-technical .technical-tabs {
+          display: none !important;
+        }
+        body.print-technical #technicalReport {
+          display: block;
+          margin: 0;
+          max-width: none;
+          border: 0;
+        }
+        body.print-technical .technical-cover,
+        body.print-technical .technical-elevation {
+          padding: 0;
+          font-size: 9pt;
+        }
+        body.print-technical .technical-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        body.print-technical .technical-grid figure {
+          break-inside: avoid;
+        }
+        body.print-technical .technical-elevation[data-filled="false"] {
+          display: none;
+        }
+        body.print-technical .technical-elevation[data-filled="true"] {
+          display: block;
+          break-before: page;
+        }
+        body.print-technical .technical-elevation svg {
+          break-inside: avoid;
+          width: 100%;
+          height: 110mm;
+        }
+        body.print-technical .technical-elevation table {
+          font-size: 8pt;
+        }
+        body.print-technical .technical-elevation tr {
+          break-inside: avoid;
+        }
+      }
     </style>
     <script type="importmap">
       {
@@ -679,7 +844,10 @@
           <option value="nl">🇳🇱 Nederlands</option>
           <option value="ro">🇷🇴 Română</option></select
         ><button id="demo" data-i18n="Voorbeeld">Voorbeeld</button
-        ><button id="save" class="primary" data-i18n="Opslaan">Opslaan</button>
+        ><button id="save" class="primary" data-i18n="Opslaan">Opslaan</button
+        ><button id="technicalOpen" data-i18n="Technische tekening">
+          Technische tekening
+        </button>
       </div>
     </header>
     <main>
@@ -842,6 +1010,19 @@
             max="1000"
             step="10"
             value="360"
+          />
+        </div>
+        <div class="field">
+          <label for="roomH" data-i18n="Kamerhoogte (cm)"
+            >Kamerhoogte (cm)</label
+          >
+          <input
+            id="roomH"
+            type="number"
+            min="180"
+            max="450"
+            step="0.1"
+            value="265"
           />
         </div>
         <button id="roomApply" data-i18n="Ruimte aanpassen">
@@ -1387,6 +1568,36 @@
       </aside>
     </main>
     <article id="installerSheet" hidden aria-live="polite"></article>
+    <article id="technicalReport" hidden aria-labelledby="technicalTitle">
+      <div class="technical-bar">
+        <strong id="technicalTitle" data-i18n="Tekening en 3D"
+          >Tekening en 3D</strong
+        >
+        <button
+          id="technicalPrint"
+          type="button"
+          class="primary"
+          data-i18n="Print of bewaar als PDF"
+        >
+          Print of bewaar als PDF
+        </button>
+        <button
+          id="technicalImage"
+          type="button"
+          data-i18n="3D-afbeelding downloaden"
+        >
+          3D-afbeelding downloaden
+        </button>
+        <button
+          id="technicalClose"
+          type="button"
+          data-i18n="Terug naar ontwerpen"
+        >
+          Terug naar ontwerpen
+        </button>
+      </div>
+      <div id="technicalBody"></div>
+    </article>
     <script src="./i18n.js"></script>
     <script type="module" src="./studio.js"></script>
     <script src="./startup.js"></script>

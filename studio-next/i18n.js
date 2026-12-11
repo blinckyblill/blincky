@@ -1,5 +1,33 @@
 (() => {
   const ro = {
+      "Kamerhoogte (cm)": "Înălțimea camerei (cm)",
+      "Kies een kamerhoogte van 180–450 cm.":
+        "Introdu o înălțime a camerei între 180 și 450 cm.",
+      "Technische tekening": "Desen tehnic",
+      "Tekening en 3D": "Desen tehnic și 3D",
+      "3D-afbeelding downloaden": "Descarcă imaginea 3D",
+      "Terug naar ontwerpen": "Înapoi la proiectare",
+      "Van het opgeslagen ontwerp": "Din proiectul salvat",
+      "Voorbeeld van het huidige ontwerp":
+        "Previzualizare din proiectul curent",
+      "Breedte × diepte × hoogte": "Lățime × adâncime × înălțime",
+      "Plattegrond met maten": "Plan de sus cotat",
+      "Wandaanzicht met maten": "Vedere frontală cotată",
+      "3D-weergave": "Imagine 3D",
+      "3D-weergave van dit ontwerp": "Imaginea 3D a acestui proiect",
+      "3D-opname niet beschikbaar. De 2D-tekening blijft bruikbaar.":
+        "Imaginea 3D nu este disponibilă în acest browser. Desenul 2D rămâne disponibil.",
+      "Niet tegen een wand; zie plattegrond":
+        "Piese la distanță de perete; vezi planul de sus",
+      "Let op: een onderdeel komt boven de ingestelde kamerhoogte.":
+        "Atenție: o piesă depășește înălțimea setată a camerei.",
+      "Wand kiezen": "Alege peretele",
+      "Geen onderdelen tegen deze wand.": "Nu sunt piese pe acest perete.",
+      Werkblad: "Blat",
+      Plint: "Plintă",
+      "Tekening niet beschikbaar. Het ontwerp blijft behouden.":
+        "Desenul nu a putut fi generat. Proiectul nu a fost pierdut.",
+
       "L met passtukken, hoek links":
         "Bucătărie în L cu completări, colț la stânga",
       "L met passtukken, hoek rechts":

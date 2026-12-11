@@ -1,4 +1,7 @@
 import * as T from "three";
+import { technicalData } from "./technical-geometry.js";
+import { renderTechnical } from "./technical-ui.js";
+import { projectImage } from "./project-image.js";
 import {
   cornerTrim,
   validCornerTrim,
@@ -30,6 +33,7 @@ import {
 } from "./fixtures.js";
 import {
   WALLS,
+  ROOM_HEIGHT,
   OPENING_DEFAULTS,
   wallLength,
   validateOpenings,
@@ -2067,6 +2071,8 @@ function demo() {
   selected = null;
   $("roomW").value = 480;
   $("roomD").value = 360;
+  $("roomH").value = ROOM_HEIGHT * 100;
+  closeTechnical(false);
   roomBuild();
   rebuild();
   view("persp");
@@ -2077,6 +2083,7 @@ function snapshot() {
     version: 1,
     w: state.w,
     d: state.d,
+    ...(state.height !== undefined ? { height: state.height } : {}),
     items: state.items,
     openings: state.openings,
     ...(state.installer ? { installer: state.installer } : {}),
@@ -2093,6 +2100,8 @@ function validate(s) {
     s.w > 10 ||
     s.d < 2 ||
     s.d > 10 ||
+    (s.height !== undefined &&
+      (!Number.isFinite(s.height) || s.height < 1.8 || s.height > 4.5)) ||
     !Array.isArray(s.items) ||
     s.items.length > 200
   )
@@ -2166,6 +2175,7 @@ function restore(s) {
   const next = {
     w: s.w,
     d: s.d,
+    ...(s.height !== undefined ? { height: s.height } : {}),
     ...(s.installer ? { installer: s.installer } : {}),
     items: s.items.map((a) => ({ ...a, hinge: hingeSide(a) })),
     openings: (s.openings ?? []).map((o) => ({
@@ -2206,6 +2216,8 @@ function restore(s) {
     finish = { ...s.finish };
   $("roomW").value = state.w * 100;
   $("roomD").value = state.d * 100;
+  $("roomH").value = (state.height ?? ROOM_HEIGHT) * 100;
+  closeTechnical(false);
   roomBuild();
   rebuild();
   view("persp");
@@ -2701,20 +2713,32 @@ function applyRoomEstimate() {
   }
   drawXR();
 }
-function applyRoomSize(w, d, preserve = false) {
+function applyRoomSize(
+  w,
+  d,
+  preserve = false,
+  height = state.height ?? ROOM_HEIGHT,
+) {
   if (![w, d].every((n) => Number.isFinite(n) && n >= 2 && n <= 10)) {
     msg("Kies 200–1000 cm.");
+    return false;
+  }
+  if (!Number.isFinite(height) || height < 1.8 || height > 4.5) {
+    msg("Kies een kamerhoogte van 180–450 cm.");
     return false;
   }
   const next = {
     ...state,
     w: Math.round(w * 1000) / 1000,
     d: Math.round(d * 1000) / 1000,
+    height: Math.round(height * 1000) / 1000,
     items: state.items.map((a) => ({ ...a })),
   };
+  if (next.height === ROOM_HEIGHT) delete next.height;
   if (validateOpenings(next, next.openings)) {
     $("roomW").value = state.w * 100;
     $("roomD").value = state.d * 100;
+    $("roomH").value = (state.height ?? ROOM_HEIGHT) * 100;
     msg("De opening past niet op de muur.");
     return false;
   }
@@ -2727,11 +2751,13 @@ function applyRoomSize(w, d, preserve = false) {
     state = old;
     $("roomW").value = state.w * 100;
     $("roomD").value = state.d * 100;
+    $("roomH").value = (state.height ?? ROOM_HEIGHT) * 100;
     msg("Ruimte te klein voor huidige kasten.");
     return false;
   }
   $("roomW").value = Math.round(state.w * 1000) / 10;
   $("roomD").value = Math.round(state.d * 1000) / 10;
+  $("roomH").value = Math.round((state.height ?? ROOM_HEIGHT) * 1000) / 10;
   roomBuild();
   rebuild();
   if (!renderer.xr.isPresenting) view("persp");
@@ -4183,6 +4209,8 @@ function wireInstaller() {
     scope = "one";
     $("roomW").value = 310;
     $("roomD").value = 300;
+    $("roomH").value = ROOM_HEIGHT * 100;
+    closeTechnical(false);
     resetInstallerInputs();
     roomBuild();
     applyFit();
@@ -4263,6 +4291,159 @@ function exportParts() {
     "text/csv;charset=utf-8",
   );
 }
+let currentTechnical = null;
+function projectDrawing() {
+  const parts = state.items.map((a) => {
+    const [width, h, depth] = dimensions(a),
+      kind = catalog[a.type][4];
+    const isAppliance = FLOOR_APPLIANCES.includes(kind);
+    const applianceKick =
+      isAppliance && applianceToeKick(a) ? plinthHeight(a) : 0;
+    const bottom = mountable(a)
+      ? mount(a)
+      : isAppliance
+        ? applianceKick
+        : kind === "side"
+          ? 0
+          : plinthHeight(a);
+    const frontRows =
+      kind === "draw" || kind === "hob"
+        ? a.type.startsWith("twoDraw")
+          ? 2
+          : a.type.startsWith("fourDraw")
+            ? 4
+            : 3
+        : ["drawerDoor", "fridge", "tall"].includes(kind)
+          ? 2
+          : 1;
+    return {
+      id: a.id,
+      type: a.type,
+      kind,
+      color: a.color,
+      r: a.r,
+      x: a.x,
+      z: a.z,
+      width,
+      depth,
+      bottom,
+      height: h - applianceKick,
+      footprints: footprints(a),
+      attachDepth: clearanceDimensions(a)[2],
+      handle: a.handle,
+      hinge: hingeSide(a),
+      frontRows,
+      double: ["door2", "wall2"].includes(kind),
+      ...(a.plinthSupport !== undefined
+        ? { plinthSupport: a.plinthSupport }
+        : {}),
+    };
+  });
+  const surfaces = [];
+  buildSurfaces(
+    state.items,
+    dimensions,
+    catalog,
+    tops,
+    (w, h, d, x, y, z, color, meta) => {
+      surfaces.push({
+        w,
+        h,
+        d,
+        x,
+        y,
+        z,
+        kind: meta.kind,
+        boundsMm: meta.boundsMm,
+      });
+    },
+    {
+      plinthHeight,
+      cornerLeg,
+      plinthDepth: (a) => clearanceDimensions(a)[2],
+      worktopThickness: WORKTOP_THICKNESS,
+    },
+  );
+  return technicalData(state, parts, surfaces);
+}
+function displayTechnical(scroll = false) {
+  const report = $("technicalReport");
+  report.hidden = false;
+  const root = $("technicalBody");
+  renderTechnical(root, {
+    ...currentTechnical,
+    t,
+    names: wallLabel,
+    label: catalogLabel,
+    preferredWall: root.dataset.wall,
+  });
+  $("technicalImage").disabled = !currentTechnical.image;
+  if (scroll) {
+    report.scrollIntoView({ block: "start" });
+    $("technicalPrint").focus({ preventScroll: true });
+  }
+}
+function openTechnical(saved) {
+  try {
+    const data = projectDrawing();
+    let image = null;
+    try {
+      image = projectImage({
+        renderer,
+        scene,
+        models,
+        room: state,
+        wallMeshes: roomWalls,
+        outline,
+        reticle: arReticle,
+      });
+    } catch {
+      /* An unavailable WebGL image never blocks the vector drawing. */
+    }
+    const previous = $("technicalBody").dataset.wall;
+    if (
+      !data.walls.some(
+        (w) => w.wall === previous && (w.parts.length || w.openings.length),
+      )
+    )
+      delete $("technicalBody").dataset.wall;
+    currentTechnical = { data, image, saved };
+    displayTechnical(!renderer.xr.isPresenting);
+  } catch (e) {
+    console.error(e);
+    closeTechnical(false);
+    msg("Tekening niet beschikbaar. Het ontwerp blijft behouden.");
+  }
+}
+function closeTechnical(scroll = true) {
+  currentTechnical = null;
+  $("technicalReport").hidden = true;
+  $("technicalBody").replaceChildren();
+  if (scroll) {
+    $("technicalOpen").focus({ preventScroll: true });
+    $("technicalOpen").scrollIntoView({ block: "center" });
+  }
+}
+function wireTechnical() {
+  $("technicalOpen").onclick = () => openTechnical(false);
+  $("technicalClose").onclick = () => closeTechnical();
+  $("technicalPrint").onclick = () => {
+    if (!currentTechnical) return;
+    document.body.classList.add("print-technical");
+    try {
+      window.print();
+    } finally {
+      document.body.classList.remove("print-technical");
+    }
+  };
+  $("technicalImage").onclick = () => {
+    if (!currentTechnical?.image) return;
+    const dl = document.createElement("a");
+    dl.href = currentTechnical.image;
+    dl.download = "blinckybill-keuken-3d.jpg";
+    dl.click();
+  };
+}
 function wire() {
   wireContext();
   $("catalogFilter").onchange = renderCatalog;
@@ -4270,6 +4451,7 @@ function wire() {
   $("catalogSearch").oninput = renderCatalog;
   wireLayoutTools();
   wireInstaller();
+  wireTechnical();
   $("copyLegacy").onclick = () => {
     try {
       const saved = localStorage.getItem(LEGACY_KEY);
@@ -4344,10 +4526,12 @@ function wire() {
     save: () => {
       try {
         localStorage.setItem(PROJECT_KEY, JSON.stringify(snapshot()));
-        msg("Project lokaal opgeslagen.");
       } catch {
         msg("Opslaan niet beschikbaar. Gebruik JSON export.");
+        return;
       }
+      msg("Project lokaal opgeslagen.");
+      openTechnical(true);
     },
     export: () =>
       download(
@@ -4371,6 +4555,8 @@ function wire() {
       applyRoomSize(
         Number($("roomW").value) / 100,
         Number($("roomD").value) / 100,
+        false,
+        Number($("roomH").value) / 100,
       ),
   }))
     $(id).onclick = fn;
@@ -4403,6 +4589,7 @@ window.addEventListener("studio-language", () => {
   msg(statusKey, statusDetail);
   updateUI();
   drawXR();
+  if (currentTechnical) displayTechnical();
 });
 try {
   init();
