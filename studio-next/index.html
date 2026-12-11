@@ -345,6 +345,33 @@
           min-height: 0;
         }
       }
+      .starter {
+        padding: 0.35rem 0.7rem 0.6rem;
+        border: 1px solid #d5c9b6;
+        border-radius: 10px;
+        margin-bottom: 0.75rem;
+        background: #fbfaf7;
+        display: grid;
+        gap: 0.35rem;
+      }
+      .starter h3,
+      .starter p {
+        margin: 0;
+      }
+      #planFallbackNotice[hidden] {
+        display: none;
+      }
+      #actionStatus {
+        position: absolute;
+        top: 3.2rem;
+        left: 0.7rem;
+        max-width: min(65%, 34rem);
+        margin: 0;
+        pointer-events: none;
+      }
+      #actionStatus:empty {
+        display: none;
+      }
       .studio-steps {
         display: flex;
         flex-wrap: wrap;
@@ -560,6 +587,34 @@
             Stuklijst
           </button>
         </nav>
+        <section class="starter">
+          <h3 data-i18n="Begin met een indeling">Begin met een indeling</h3>
+          <label for="starterPreset" data-i18n="Startontwerp"
+            >Startontwerp</label
+          >
+          <select id="starterPreset">
+            <option value="L" data-i18n="Keuken in L-vorm">
+              Keuken in L-vorm
+            </option>
+            <option value="straight" data-i18n="Keuken langs één wand">
+              Keuken langs één wand
+            </option>
+          </select>
+          <button
+            type="button"
+            class="primary"
+            id="starterApply"
+            data-i18n="Startontwerp plaatsen"
+          >
+            Startontwerp plaatsen
+          </button>
+          <p
+            class="notice"
+            data-i18n="Generiek en bewerkbaar. Gebruikt jouw ruimtematen en openingen."
+          >
+            Generiek en bewerkbaar. Gebruikt jouw ruimtematen en openingen.
+          </p>
+        </section>
         <h2 id="catalogHeading" data-i18n="01 / Kasten toevoegen">
           01 / Kasten toevoegen
         </h2>
@@ -741,8 +796,17 @@
             >3D · perspectief</span
           >
           <div id="vrSlot"></div>
+          <div
+            id="planFallbackNotice"
+            class="tag"
+            data-i18n="2D-modus: 3D niet beschikbaar in deze browser."
+            hidden
+          >
+            2D-modus: 3D niet beschikbaar in deze browser.
+          </div>
         </div>
         <div id="xrDiag" role="status" aria-live="polite"></div>
+        <p id="actionStatus" class="tag" aria-hidden="true"></p>
         <div id="context" hidden>
           <div class="row">
             <b data-i18n="Kastopties">Kastopties</b
@@ -860,6 +924,49 @@
         <div id="selection" class="notice" data-i18n="Klik op een kast.">
           Klik op een kast.
         </div>
+        <section id="positionTools" class="kit-tools" hidden>
+          <h3 data-i18n="Nauwkeurig plaatsen">Nauwkeurig plaatsen</h3>
+          <div class="field">
+            <label for="positionX" data-i18n="Midden vanaf links (mm)"
+              >Midden vanaf links (mm)</label
+            ><input id="positionX" type="number" step="0.1" min="0" />
+          </div>
+          <div class="field">
+            <label for="positionZ" data-i18n="Midden vanaf achterzijde (mm)"
+              >Midden vanaf achterzijde (mm)</label
+            ><input id="positionZ" type="number" step="0.1" min="0" />
+          </div>
+          <div class="field">
+            <label for="positionR" data-i18n="Draaihoek">Draaihoek</label>
+            <select id="positionR">
+              <option value="0">0°</option>
+              <option value="1">90°</option>
+              <option value="2">180°</option>
+              <option value="3">270°</option>
+            </select>
+          </div>
+          <button
+            type="button"
+            id="positionApply"
+            data-i18n="Positie toepassen"
+          >
+            Positie toepassen
+          </button>
+          <div class="field">
+            <label for="positionWall" data-i18n="Achterkant tegen"
+              >Achterkant tegen</label
+            >
+            <select id="positionWall">
+              <option value="back" data-i18n="Achtermuur">Achtermuur</option>
+              <option value="front" data-i18n="Voormuur">Voormuur</option>
+              <option value="left" data-i18n="Linkermuur">Linkermuur</option>
+              <option value="right" data-i18n="Rechtermuur">Rechtermuur</option>
+            </select>
+          </div>
+          <button type="button" id="wallAlign" data-i18n="Uitlijnen tegen muur">
+            Uitlijnen tegen muur
+          </button>
+        </section>
         <section id="fixtureTools" class="kit-tools">
           <h3 data-i18n="Spoelbak, kraan en kookplaat">
             Spoelbak, kraan en kookplaat
@@ -921,6 +1028,9 @@
           Ongedaan maken
         </button>
         <h3 id="partHeading" data-i18n="Onderdelen">Onderdelen</h3>
+        <button type="button" id="partsCsv" data-i18n="Onderdelenlijst als CSV">
+          Onderdelenlijst als CSV
+        </button>
         <div id="list"></div>
         <ul id="extraParts" class="notice" hidden></ul>
         <div class="stats">

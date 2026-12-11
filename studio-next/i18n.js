@@ -1,5 +1,37 @@
 (() => {
   const ro = {
+      "Begin met een indeling": "Pornește de la o configurație",
+      Startontwerp: "Configurație de pornire",
+      "Keuken in L-vorm": "Bucătărie în L",
+      "Keuken langs één wand": "Bucătărie dreaptă",
+      "Startontwerp plaatsen": "Adaugă configurația",
+      "Generiek en bewerkbaar. Gebruikt jouw ruimtematen en openingen.":
+        "Generică și editabilă. Folosește dimensiunile și golurile camerei tale.",
+      "Nauwkeurig plaatsen": "Așezare exactă",
+      "Midden vanaf links (mm)": "Centrul măsurat din stânga (mm)",
+      "Midden vanaf achterzijde (mm)": "Centrul măsurat din spate (mm)",
+      Draaihoek: "Unghi de rotație",
+      "Positie toepassen": "Aplică poziția",
+      "Achterkant tegen": "Spatele la",
+      "Uitlijnen tegen muur": "Aliniază la perete",
+      "Positie niet vrij of buiten de ruimte.":
+        "Poziția este ocupată sau în afara camerei.",
+      "Vul geldige maten in.": "Introdu coordonate valide.",
+      "Dit startontwerp past niet met de huidige maten of openingen.":
+        "Configurația nu încape la dimensiunile și golurile actuale.",
+      "Startontwerp laden en bestaande kasten vervangen?":
+        "Încarci configurația și înlocuiești corpurile existente?",
+      "Startontwerp toegevoegd. Alle onderdelen blijven bewerkbaar.":
+        "Configurația a fost adăugată. Poți modifica fiecare piesă.",
+      "2D-modus: 3D niet beschikbaar in deze browser.":
+        "Mod 2D: acest browser nu poate porni 3D.",
+      "Onderdelenlijst als CSV": "Descarcă lista de piese CSV",
+      Onderdeel: "Piesă",
+      "Breedte (mm)": "Lățime (mm)",
+      "Hoogte (mm)": "Înălțime (mm)",
+      "Diepte (mm)": "Adâncime (mm)",
+      Aantal: "Cantitate",
+
       Kasten: "Mobilier",
       "Bladen en afwerking": "Blaturi și finisaje",
       Stuklijst: "Listă de piese",

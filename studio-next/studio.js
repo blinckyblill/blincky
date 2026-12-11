@@ -1,4 +1,11 @@
 import * as T from "three";
+import { starterCandidates } from "./layouts.js";
+import {
+  atRoomCoordinates,
+  toRoomMillimetres,
+  againstWall,
+} from "./position.js";
+import { createPlanRenderer } from "./plan-view.js";
 import {
   FIXTURES,
   withFixture,
@@ -256,7 +263,8 @@ let state = { w: 4.8, d: 3.6, items: [], openings: [] },
   scope = "all",
   finish = { color: palette[0][1], top: "oak", handle: "black" },
   serial = 0;
-let renderer, scene, camera, controls, room, models, rig;
+let renderer, scene, camera, topCamera, controls, room, models, rig;
+let softwarePlan = false;
 let generated = null,
   detectedPlanes = [],
   lastScan = -Infinity;
@@ -280,6 +288,8 @@ function msg(s, detail = "") {
   statusKey = s;
   statusDetail = detail;
   $("status").textContent = t(s) + t(detail);
+  $("actionStatus").textContent =
+    s === "Klaar om te ontwerpen." ? "" : t(s) + t(detail);
 }
 function material(color, metal = 0) {
   return new T.MeshStandardMaterial({
@@ -307,11 +317,23 @@ function clearGroup(g) {
   }
 }
 function init() {
-  renderer = new T.WebGLRenderer({
-    antialias: true,
-    alpha: true,
-    preserveDrawingBuffer: true,
-  });
+  const surface = document.createElement("canvas");
+  const opts = { antialias: true, alpha: true, preserveDrawingBuffer: true };
+  const context = surface.getContext("webgl2", opts);
+  if (context) {
+    try {
+      renderer = new T.WebGLRenderer({ canvas: surface, context, ...opts });
+    } catch (error) {
+      console.warn("Switching to the drawing canvas:", error.message);
+    }
+  }
+  if (!renderer) {
+    softwarePlan = true;
+    renderer = createPlanRenderer(planData);
+    currentView = "top";
+    ["persp", "front"].forEach((id) => ($(id).disabled = true));
+    $("planFallbackNotice").hidden = false;
+  }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
   renderer.xr.enabled = true;
   renderer.outputColorSpace = T.SRGBColorSpace;
@@ -332,6 +354,11 @@ function init() {
   scene.add(rig);
   camera = new T.PerspectiveCamera(48, 1, 0.04, 70);
   rig.add(camera);
+  topCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 60);
+  topCamera.position.set(0, 20, 0);
+  topCamera.up.set(0, 0, -1);
+  topCamera.lookAt(0, 0, 0);
+  topCamera.updateMatrixWorld(true);
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.maxPolarAngle = Math.PI / 2 - 0.025;
@@ -350,11 +377,11 @@ function init() {
   arReticle.rotation.x = -Math.PI / 2;
   arReticle.visible = false;
   scene.add(arReticle);
-  setupXR();
+  if (!softwarePlan) setupXR();
   setupPointerDrag();
   renderer.setAnimationLoop((time, frame) => {
-    if (!renderer.xr.isPresenting) controls.update();
-    else {
+    if (!renderer.xr.isPresenting && currentView !== "top") controls.update();
+    if (renderer.xr.isPresenting) {
       if (xrMode === "immersive-ar" && frame) updateRoomAR(frame, time);
       if (xrPanel && xrPanel.userData.needsPlace) {
         positionPanel();
@@ -364,8 +391,25 @@ function init() {
       updateXRDrag();
     }
     toggleRoomWalls();
-    renderer.render(scene, camera);
+    renderer.render(scene, displayCamera());
   });
+}
+function displayCamera() {
+  return !renderer.xr.isPresenting && currentView === "top"
+    ? topCamera
+    : camera;
+}
+function fitTopView() {
+  const aspect = stage.clientWidth / stage.clientHeight;
+  if (!Number.isFinite(aspect) || aspect <= 0) return;
+  const halfD = Math.max(state.d / 2 + 0.24, (state.w / 2 + 0.24) / aspect);
+  const halfW = halfD * aspect;
+  topCamera.left = -halfW;
+  topCamera.right = halfW;
+  topCamera.top = halfD;
+  topCamera.bottom = -halfD;
+  topCamera.updateProjectionMatrix();
+  renderer.mark?.();
 }
 function resize() {
   const w = stage.clientWidth,
@@ -374,22 +418,51 @@ function resize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  fitTopView();
 }
 function view(mode) {
-  const s = Math.max(state.w, state.d);
+  if (softwarePlan) mode = "top";
+  const extent = Math.max(state.w, state.d);
+  currentView = mode;
   if (mode === "top") {
-    camera.position.set(0, s * 1.65, 0.001);
-    controls.target.set(0, 0, 0);
+    fitTopView();
   } else if (mode === "front") {
-    camera.position.set(0, 1.6, s * 1.1);
+    camera.position.set(0, 1.6, extent * 1.1);
     controls.target.set(0, 1.1, -state.d / 2);
   } else {
-    camera.position.set(s * 0.95, s * 0.75, s * 0.95);
+    camera.position.set(extent * 0.95, extent * 0.75, extent * 0.95);
     controls.target.set(0, 0.8, -state.d * 0.18);
   }
-  controls.update();
-  currentView = mode;
+  controls.enabled = mode !== "top" && !renderer.xr.isPresenting;
+  if (mode !== "top") controls.update();
   updateViewLabel();
+  renderer.mark?.();
+}
+function planData() {
+  const lines = state.openings.map((o) => {
+    const side = o.wall === "left" || o.wall === "right";
+    const length = side ? state.d : state.w;
+    const x = o.offset - length / 2;
+    const wall =
+      ((o.wall === "left" || o.wall === "back" ? -1 : 1) *
+        (side ? state.w : state.d)) /
+      2;
+    return {
+      type: o.type,
+      points: side
+        ? [wall, x, wall, x + o.width]
+        : [x, wall, x + o.width, wall],
+    };
+  });
+  return {
+    state,
+    selected,
+    lines,
+    footprints,
+    camera: topCamera,
+    above: isUpper,
+    label: (a) => catalogLabel(a.type).replace(/\s+\d+$/, ""),
+  };
 }
 function updateViewLabel() {
   $("viewLabel").textContent = t(
@@ -401,6 +474,7 @@ function updateViewLabel() {
   );
 }
 function roomBuild() {
+  fitTopView();
   clearGroup(room);
   box(room, state.w, 0.08, state.d, 0, -0.045, 0, "#bba992");
   roomWalls.clear();
@@ -1237,6 +1311,7 @@ function addFixtureMeshes(g, a, dims, kind, top) {
     box(g, p.w, p.h, p.d, p.x, top + p.y, p.z, p.color, p.metal ?? 0);
 }
 function refreshSurfaces() {
+  renderer.mark?.();
   if (!generated) return;
   clearGroup(generated);
   buildSurfaces(
@@ -1509,6 +1584,7 @@ function updateUI() {
   $("hingeField").hidden = !supportsHinge(a);
   $("hinge").value = hingeSide(a);
   renderCatalogDetails(a);
+  renderPositionTools(a);
   renderExtraParts();
   renderFixtureControls(a);
   renderOpeningList();
@@ -1541,7 +1617,7 @@ function pointerRay(e) {
     (-(e.clientY - r.top) / r.height) * 2 + 1,
   );
   scene.updateMatrixWorld(true);
-  ray.setFromCamera(pointer, camera);
+  ray.setFromCamera(pointer, displayCamera());
 }
 function controllerRay(c) {
   c.updateWorldMatrix(true, false);
@@ -1669,7 +1745,7 @@ function setupPointerDrag() {
     if (!d || d.pointerId !== e.pointerId) return false;
     stop(e);
     pointerDrag = null;
-    controls.enabled = true;
+    controls.enabled = currentView !== "top";
     canvas.style.cursor = "grab";
     if (cancel) restoreDrag(d);
     else if (!d.moved) $("context").hidden = false;
@@ -3374,7 +3450,94 @@ function goToStep(step) {
   }
   $(targets[step])?.scrollIntoView({ block: "start", behavior: "auto" });
 }
+function renderPositionTools(a) {
+  const panel = $("positionTools");
+  panel.hidden = !a;
+  if (!a) return;
+  const where = toRoomMillimetres(a, state);
+  $("positionX").value = where.x;
+  $("positionZ").value = where.z;
+  $("positionR").value = String(a.r);
+}
+function applyPosition(next) {
+  const a = selectedItem();
+  if (!a || !next) return false;
+  if (!inside(next) || collide(next)) {
+    msg("Positie niet vrij of buiten de ruimte.");
+    return false;
+  }
+  Object.assign(a, next);
+  rebuild();
+  msg("Positie aangepast.");
+  return true;
+}
+function starterFits(items) {
+  const prev = state;
+  try {
+    state = { ...state, items };
+    return items.every(
+      (a) =>
+        inside(a) &&
+        validFixtures(a, dimensions(a), catalog[a.type][4]) &&
+        !collide(a),
+    );
+  } finally {
+    state = prev;
+  }
+}
+function applyStarter() {
+  const mode = $("starterPreset").value;
+  const candidates = starterCandidates(mode, state, catalog, finish, serial);
+  const chosen = candidates.find(starterFits);
+  if (!chosen) {
+    msg("Dit startontwerp past niet met de huidige maten of openingen.");
+    return;
+  }
+  if (
+    state.items.length &&
+    !confirm(t("Startontwerp laden en bestaande kasten vervangen?"))
+  )
+    return;
+  state.items = chosen;
+  serial = Math.max(serial, ...chosen.map((a) => a.id));
+  selected = null;
+  deleted = [];
+  $("context").hidden = true;
+  roomBuild();
+  rebuild();
+  view("top");
+  msg("Startontwerp toegevoegd. Alle onderdelen blijven bewerkbaar.");
+}
 function wireLayoutTools() {
+  $("starterApply").onclick = applyStarter;
+  $("positionApply").onclick = () => {
+    const a = selectedItem();
+    if (!a) return;
+    const input = (id) => ($(id).value === "" ? NaN : Number($(id).value));
+    const next = atRoomCoordinates(
+      a,
+      state,
+      input("positionX"),
+      input("positionZ"),
+      input("positionR"),
+    );
+    if (!next) {
+      msg("Vul geldige maten in.");
+      return;
+    }
+    applyPosition(next);
+  };
+  $("wallAlign").onclick = () => {
+    const a = selectedItem();
+    if (!a) return;
+    const next = againstWall(a, state, dimensions(a), $("positionWall").value);
+    if (!next) {
+      msg("Positie niet vrij of buiten de ruimte.");
+      return;
+    }
+    applyPosition(next);
+  };
+
   for (const b of document.querySelectorAll("[data-studio-step]")) {
     b.onclick = () => goToStep(b.dataset.studioStep);
   }
@@ -3417,6 +3580,43 @@ function wireLayoutTools() {
   fillOpening();
 }
 
+function exportParts() {
+  const heading = [
+    "Pos.",
+    "Onderdeel",
+    "Breedte (mm)",
+    "Hoogte (mm)",
+    "Diepte (mm)",
+    "Aantal",
+  ].map(t);
+  const rows = [heading];
+  const fmt = (n) => (Number.isFinite(n) ? Math.round(n * 10000) / 10 : "");
+  for (const a of state.items) {
+    rows.push([a.id, catalogLabel(a.type), ...dimensions(a).map(fmt), 1]);
+    for (const id of Object.values(a.fixtures ?? {})) {
+      const f = FIXTURES[id];
+      if (f)
+        rows.push([
+          a.id,
+          f[document.documentElement.lang] ?? f.nl,
+          fmt(f.width),
+          "",
+          fmt(f.depth),
+          1,
+        ]);
+    }
+  }
+  for (const o of state.openings)
+    rows.push(["", openingName(o), fmt(o.width), fmt(o.height), "", 1]);
+  const cell = (v) => '"' + String(v).replace(/"/g, '""') + '"';
+  const content =
+    "\ufeff" + rows.map((row) => row.map(cell).join(";")).join("\r\n") + "\r\n";
+  download(
+    "blinckybill-piese-orientativ.csv",
+    content,
+    "text/csv;charset=utf-8",
+  );
+}
 function wire() {
   wireContext();
   $("catalogFilter").onchange = renderCatalog;
@@ -3507,12 +3707,13 @@ function wire() {
         "application/json",
       ),
     import: () => $("loadFile").click(),
+    partsCsv: exportParts,
     persp: () => view("persp"),
     top: () => view("top"),
     front: () => view("front"),
     resetView: () => view("persp"),
     shot: () => {
-      renderer.render(scene, camera);
+      renderer.render(scene, displayCamera());
       renderer.domElement.toBlob((b) => {
         if (b) download("blinckybill-keuken.png", b, "image/png");
       });

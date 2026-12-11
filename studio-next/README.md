@@ -3,6 +3,18 @@
 **Etapa 1: previzualizare de dezvoltare, nu desen de fabricație.** Cod de verificat pe ramură separată. Versiunile `studio/`, `studio-beta/`, `studio-v07/` și site-ul comercial nu fac parte din modificare. Nu rula GitHub Pages de pe ramura de dezvoltare. Testează XR pe o adresă HTTPS izolată înainte de orice publicare.
 
 
+## De la cameră goală la proiect, actualizarea 3
+
+- Introdu măsurile și golurile, apoi pornește cu o configurație generică **în L** sau **pe un perete**. Configurațiile caută o orientare care încape, păstrează golurile și lasă toate piesele editabile. Un proiect existent nu se înlocuiește fără confirmare.
+- Planul de sus este ortografic. Selectează un corp în plan sau în listă și poziționează-l în milimetri (axul piesei măsurat din stânga/din spate); îl poți alinia și cu spatele la unul dintre cei patru pereți. Încadrarea și coliziunile sunt verificate înainte de mutare.
+- Dacă browserul nu are WebGL, editorul pornește într-un plan 2D desenat cu Canvas. Catalogul, editarea, salvarea și exportul rămân disponibile; 3D și XR nu rulează în acest mod. CSV-ul este inventar, nu listă de debitare sau comandă.
+- Verificare: `python3 studio-next/tests/browser_workflow.py` reproduce 4.200 × 3.200 mm cu ușă și fereastră, configurație L, selecție pe plan, coordonate exacte, aliniere, coliziune respinsă, CSV, salvare și import. Rulează de două ori, cu și fără WebGL. Vezi și testul de regresie `browser_smoke.py`.
+
+### Probe anonime de referință
+
+- [IKEA METOD Advanced Planning](https://kitchen.planner.ikea.com/nl/en/): am ales și aplicat un L și am adăugat un corp; lista de acțiuni și totalul s-au actualizat. Nu am validat aspectul 3D sau imprimarea în browserul cloud.
+- [Planimity Kitchen Planner](https://www.planimity.com/kitchen-planner/): am ales un L la dimensiuni date, am adăugat/mutat un corp cu sertare și am declanșat un export CSV. Randarea 3D și conținutul exportului de referință nu au fost validate. Studio păstrează propriul catalog și propriul cod.
+
 ## Inventarul de proiectare, actualizarea 2
 
 - **Ordine de lucru:** cameră → mobilier → electrocasnice → blaturi/finisaje → listă de piese. Ghidul [IKEA Kitchen Planner](https://www.ikea.com/be/en/planners/ikea-kitchen-planner-quick-guide-pub515d8bc0/) a servit ca reper pentru pași, iar [Cyncly Design Flex](https://www.cyncly.com/en-NL/products/design-flex/capabilities) pentru legătura dintre plan și lista de piese. Lista de verificare de aici rămâne orientativă și nu calculează coduri, cote de debitare sau prețuri.
