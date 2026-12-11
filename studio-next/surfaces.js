@@ -13,12 +13,13 @@ export const PREVIEW_SURFACES = Object.freeze({
 });
 
 const TOP_KINDS = new Set(['door', 'door2', 'draw', 'drawerDoor', 'nicheBase', 'sink', 'oven', 'hob', 'corner', 'blind', 'dish', 'openBase']);
-const INTEGRATED_DEFAULT = new Set(['dish60','dish45','fridge60']);
-const CHOICE_TYPES = new Set([...INTEGRATED_DEFAULT,'washer60','dryer60','underCool60','fridge90']);
+const INTEGRATED_DEFAULT = new Set(['dish60','dish45','fridge60','underCool60']);
+const CHOICE_TYPES = new Set([...INTEGRATED_DEFAULT,'washer60','dryer60','fridge90']);
 const TALL_KINDS = new Set(['tall','nicheTower']);
 export const applianceToeKickChoice = type => CHOICE_TYPES.has(type);
 export const applianceToeKick = item => applianceToeKickChoice(item.type)
   && (item.plinthSupport ?? INTEGRATED_DEFAULT.has(item.type));
+export const underCounterTop = item => item.type === 'underCool60' && applianceToeKick(item);
 const fixed = value => Math.round(value * 1000);
 const finiteOr = (value, fallback) => Number.isFinite(value) ? value : fallback;
 const resolve = (option, item, fallback) => finiteOr(typeof option === 'function' ? option(item) : option, fallback);
@@ -67,17 +68,29 @@ export function buildSurfaces(items, dimensions, catalog, colors, emit, options 
     return groups.get(key);
   };
 
+  const manualTops = items.filter(a=>catalog[a.type]?.[4]==='worktop').map(a=>{
+    const [w,,d]=dimensions(a);
+    return {box:rect(a,0,0,w,d),y:finiteOr(options.worktopMount?.(a),finiteOr(a.mount,.84))};
+  });
+  const sharesManualTop = (item,w,d,y)=>{
+    const footprint=rect(item,0,0,w,d);
+    return manualTops.some(({box,y:level})=> level>=y-.001 && level<=y+.15 &&
+      box.x0<=footprint.x0+1 && box.x1>=footprint.x1-1 &&
+      box.z0<=footprint.z0+1 && box.z1>=footprint.z1-1);
+  };
+
   const supports = [];
   for (const item of items) {
     const kind = catalog[item.type]?.[4];
     if (!kind) continue;
     const [w, h, d] = dimensions(item);
     if (![w, h, d, item.x, item.z].every(Number.isFinite) || Math.min(w, h, d) <= 0) continue;
-    const topSupport = item.surfaceSupport ?? (item.type === 'fitFiller' || TOP_KINDS.has(kind));
+    const underCounter = underCounterTop(item);
+    const topSupport = item.surfaceSupport ?? (underCounter || item.type === 'fitFiller' || TOP_KINDS.has(kind));
     const leg = kind === 'corner' ? cornerLegDepth(w, d, resolve(options.cornerLeg, item, 0.56)) : 0;
     const kick = Math.max(0, get('plinthHeight', item));
-    if (topSupport) {
-      const topY = h + (kind === 'dish' ? 0 : kick);
+    if (topSupport && (!underCounter || !sharesManualTop(item,w,d,h))) {
+      const topY = h + (kind === 'dish' || underCounter ? 0 : kick);
       const finish = Object.hasOwn(colors, item.top) ? item.top : 'oak';
       const top = group('worktop', topY, get('worktopThickness', item), finish, colors[finish] ?? '#aa8258');
       if (top) {

@@ -126,3 +126,9 @@ the wall table includes the same dimensions, and **Kastmaten** lists every part 
 an island or a corner appearing on multiple walls. The field height is the configured cabinet height,
 not the elevation above the floor. If a verified overall depth differs from the carcass it is separate.
 Filler geometry does not imply a known board thickness or cut depth. The dimensions table is in the PDF.
+
+The generic 60 cm undercounter fridge now starts in built-in mode, with an automatic plinth and
+countertop. Its illustrative default opening height is 840 mm to join the generic base run; any
+user-entered sizes are unchanged. Toggle off for a freestanding fridge. A covering manually
+placed worktop is not duplicated. Tall refrigerators do not get a worktop on top of the column.
+Actual product installation height, air circulation and clearances require manufacturer data.

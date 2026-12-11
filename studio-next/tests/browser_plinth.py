@@ -95,6 +95,37 @@ with sync_playwright() as p:
     page.reload()
     page.locator("#list .item").first.click()
     assert page.locator("#appliancePlinth").is_checked()
+    page.locator("#language").select_option("ro")
+    # Existing exported small fridge, surrounded by two bases: no flags or size override.
+    def row(id, type, xmm, depth):
+        return dict(id=id,type=type,x=xmm/1000-old["w"]/2,z=-old["d"]/2+depth/2,r=0,
+                    color="#d5c9b6",top="oak",handle="black",hinge="left")
+    small = dict(old,items=[row(1,"base60",1200,.56),row(2,"underCool60",1800,.57),row(3,"base60",2400,.56)])
+    load(page,small)
+    page.locator("#front").click()
+    default_image=download(page,"#shot").read_bytes()
+    if os.getenv("UNDERCOUNTER_CAPTURE"):
+        Path(os.getenv("UNDERCOUNTER_CAPTURE")).write_bytes(default_image)
+    page.locator("#save").click()
+    back=page.locator('.technical-elevation[data-wall="back"]')
+    assert "1800" in back.inner_text()
+    assert back.locator('svg [data-surface-kind="worktop"]').count()==1
+    assert back.locator('svg [data-surface-kind="plinth"]').count()==1
+    assert page.locator("#technical-measure-2 td").all_text_contents()[2:]==["600","840","570"]
+    page.locator("#technicalClose").click()
+    page.locator("#list .item").nth(1).click()
+    assert page.locator("#appliancePlinth").is_checked()
+    assert "Frigider sub blat: blat și plintă" in page.locator("#appliancePlinthField").inner_text()
+    page.locator("#appliancePlinth").uncheck()
+    page.locator("#save").click()
+    assert back.locator('svg [data-surface-kind="worktop"]').count()==2
+    assert back.locator('svg [data-surface-kind="plinth"]').count()==2
+    page.locator("#technicalClose").click()
+    detuned=download(page,"#shot").read_bytes()
+    assert default_image!=detuned
+    if os.getenv("UNDERCOUNTER_CAPTURE"):
+        Path(os.getenv("UNDERCOUNTER_CAPTURE")).with_name("undercounter-gap.png").write_bytes(detuned)
+    print("PASS: existing undercounter fridge continues top and toe kick in 3D/model drawing; opt-out leaves adjacent runs.")
     assert not errors,errors
     print("PASS: straight kitchen front export, unchanged legacy project, opt-out on fridge/dishwasher, washer opt-in and saved RO/NL state.")
     browser.close()

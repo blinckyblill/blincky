@@ -21,6 +21,8 @@ const catalog = {
   fridge60: spec('fridge',0.6,1.9,0.6),
   fridge90: spec('fridge',0.9,1.85,0.72),
   washer60: spec('laundry',0.6,0.85,0.58),
+  underCool60: spec('fridge',0.6,0.84,0.57),
+  loose: spec('worktop',0.6,0.038,0.605),
   nicheTower: spec('nicheTower',0.6,2.08,0.566),
   dish60: spec('dish',0.6,0.84,0.56),
   dishwasher: spec('dish', 0.6, 0.84, 0.56),
@@ -224,4 +226,37 @@ test('a two-millimetre gap is not bridged when the fridge neighbours differ in d
   assert.equal(kick.length,2);
   assert.ok(kick.some(r=>r.x0===-300 && r.x1===300 && r.z1===525));
   assert.ok(kick.some(r=>r.x0===302 && r.x1===902 && r.z1===485));
+});
+
+test('undercounter fridge joins both surrounding tops and plinths in all four orientations', () => {
+  for (const r of [0,1,2,3]) {
+    const shift=(type,x,z)=>{
+      const [rx,rz]=rotatePlan(x,z,r);
+      return item(type,rx,rz,r);
+    };
+    const kitchen = [shift('base',-.6,.28),shift('underCool60',0,.285),shift('base',.6,.28)];
+    const all=surfaces(kitchen);
+    const kick=boxes(all,'plinth');
+    assert.equal(kick.length,1);
+    nearly(r%2 ? kick[0].d : kick[0].w,1.8);
+    const tops=boxes(all,'worktop');
+    // The rectangle tiling may split a depth step differently after rotation.
+    for(const x of [-899,-301,-299,0,299,301,899]){
+      const [rx,rz]=rotatePlan(x,200,r);
+      assert.ok(tops.some(({boundsMm:b})=>b.x0<=rx&&rx<=b.x1&&b.z0<=rz&&rz<=b.z1));
+    }
+    assert.ok(tops.every(p=>Math.abs(p.y-p.h/2-.84)<1e-8));
+  }
+});
+
+test('standalone undercounter fridge override removes its automatic surfaces, while manual top suppresses only automatic top',()=>{
+  const automatic = item('underCool60',0,.285);
+  const freestanding = {...automatic,plinthSupport:false};
+  assert.deepEqual(surfaces([freestanding]),[]);
+  const manual = item('loose',0,.3,0,{mount:.84});
+  const result = surfaces([automatic,manual]);
+  assert.equal(boxes(result,'worktop').length,0);
+  assert.equal(boxes(result,'plinth').length,1);
+  // A separate fridge column never receives a countertop over it.
+  assert.equal(boxes(surfaces([item('fridge60',0,.3)]),'worktop').length,0);
 });

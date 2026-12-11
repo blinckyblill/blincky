@@ -1,5 +1,11 @@
 (() => {
   const ro = {
+      "Onderbouw: blad en plint": "Frigider sub blat: blat și plintă",
+      "Blad en plint bij koelkast aan.":
+        "Blatul și plinta frigiderului sunt vizibile.",
+      "Blad en plint bij koelkast uit.":
+        "Blatul și plinta frigiderului sunt ascunse.",
+
       Kastmaten: "Cotele corpurilor",
       "Kastlabels: breedte × hoogte × diepte in mm. Smalle delen staan in de maattabel.":
         "Pe desen: lățime × înălțime × adâncime (mm). Piesele înguste au cotele complete în tabel.",

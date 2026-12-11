@@ -45,6 +45,7 @@ import {
   buildSurfaces,
   applianceToeKick,
   applianceToeKickChoice,
+  underCounterTop,
 } from "./surfaces.js";
 import {
   scanPlanes,
@@ -273,7 +274,7 @@ Object.assign(
     range90: ["Vrijstaand fornuis 90", 0.9, 0.9, 0.6, "range"],
     washer60: ["Wasmachine 60", 0.6, 0.85, 0.58, "laundry"],
     dryer60: ["Droger 60", 0.6, 0.85, 0.6, "laundry"],
-    underCool60: ["Tafelmodel koelkast 60", 0.6, 0.85, 0.57, "fridge"],
+    underCool60: ["Tafelmodel koelkast 60", 0.6, 0.84, 0.57, "fridge"],
     dispenser60: ["Wijnkoeler 60", 0.6, 0.82, 0.56, "wine"],
     wallOven60: ["Inbouwoven 60 (maatblok)", 0.6, 0.6, 0.55, "wallOven"],
     islandBack120: ["Eiland achterpaneel 120", 1.2, 0.84, 0.022, "side"],
@@ -1483,6 +1484,7 @@ function refreshSurfaces() {
       plinthHeight,
       cornerLeg,
       plinthDepth: (a) => clearanceDimensions(a)[2],
+      worktopMount: mount,
       worktopThickness: WORKTOP_THICKNESS,
     },
   );
@@ -1764,6 +1766,11 @@ function updateUI() {
   }
   $("appliancePlinthField").hidden = !a || !applianceToeKickChoice(a.type);
   $("appliancePlinth").checked = !!a && applianceToeKick(a);
+  $("appliancePlinthLabel").textContent = t(
+    a?.type === "underCool60"
+      ? "Onderbouw: blad en plint"
+      : "Plint bij inbouwapparaat",
+  );
   renderExtraParts();
   refreshInstaller(a);
   renderFixtureControls(a);
@@ -3921,7 +3928,13 @@ function wireLayoutTools() {
     a.plinthSupport = e.target.checked;
     rebuild();
     msg(
-      a.plinthSupport ? "Apparaatplint zichtbaar." : "Apparaatplint verborgen.",
+      a.type === "underCool60"
+        ? a.plinthSupport
+          ? "Blad en plint bij koelkast aan."
+          : "Blad en plint bij koelkast uit."
+        : a.plinthSupport
+          ? "Apparaatplint zichtbaar."
+          : "Apparaatplint verborgen.",
     );
   };
   $("fixturePrimary").onchange = (e) =>
@@ -4342,6 +4355,7 @@ function projectDrawing() {
       ...(a.plinthSupport !== undefined
         ? { plinthSupport: a.plinthSupport }
         : {}),
+      ...(underCounterTop(a) ? { surfaceSupport: true } : {}),
     };
   });
   const surfaces = [];
@@ -4366,6 +4380,7 @@ function projectDrawing() {
       plinthHeight,
       cornerLeg,
       plinthDepth: (a) => clearanceDimensions(a)[2],
+      worktopMount: mount,
       worktopThickness: WORKTOP_THICKNESS,
     },
   );
