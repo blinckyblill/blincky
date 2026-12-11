@@ -2,6 +2,17 @@
 
 **Etapa 1: previzualizare de dezvoltare, nu desen de fabricație.** Cod de verificat pe ramură separată. Versiunile `studio/`, `studio-beta/`, `studio-v07/` și site-ul comercial nu fac parte din modificare. Nu rula GitHub Pages de pe ramura de dezvoltare. Testează XR pe o adresă HTTPS izolată înainte de orice publicare.
 
+
+## Inventarul de proiectare, actualizarea 2
+
+- **Ordine de lucru:** cameră → mobilier → electrocasnice → blaturi/finisaje → listă de piese. Ghidul [IKEA Kitchen Planner](https://www.ikea.com/be/en/planners/ikea-kitchen-planner-quick-guide-pub515d8bc0/) a servit ca reper pentru pași, iar [Cyncly Design Flex](https://www.cyncly.com/en-NL/products/design-flex/capabilities) pentru legătura dintre plan și lista de piese. Lista de verificare de aici rămâne orientativă și nu calculează coduri, cote de debitare sau prețuri.
+- **Filtru și căutare în NL/RO:** grupe de corpuri inferioare, suspendate, coloane, electrocasnice, blaturi și panouri. Piesele generice rămân separate de dimensiunile documentate Bruynzeel.
+- **Elemente de cameră:** uși și ferestre dimensionabile pe cei patru pereți; golurile trebuie să încapă și să nu se suprapună. Banda de 2 cm dinspre cameră împiedică ocuparea golului; nu este verificare de deschidere a foii ușii sau de lățime utilă a trecerii.
+- **Elemente independente pe blat:** selectează un corp compatibil sau un blat separat. Poți alege chiuvetă simplă/dublă, plită și baterie (separat). Decupajele orientative se rotesc și se mută cu corpul; exportul JSON păstrează elementele și golurile.
+- **Modele generice suplimentare:** corpuri deschise, corp cu sertar și ușă, aragaz independent, aparat de spălat/uscat, frigider sub blat, răcitor de vinuri, cuptor schematic și panou pentru insulă. Sunt gabarite orientative, nu coduri de comandă sau validare pentru racorduri, ventilație ori producție.
+- Ușile/ferestrele se editează în browser. Modificările sunt vizibile în modelul VR; camera virtuală nu se afișează în AR peste pereții reali. Comportamentul imersiv nu a fost verificat pe casca fizică.
+
+
 ## Ce s-a schimbat
 
 - Cod separat pe editor, traduceri, geometrie, generare de suprafețe, catalog și AR. Interfața rămâne NL/RO; fereastra 3D nu mai crește odată cu lista de corpuri.

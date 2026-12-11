@@ -1,4 +1,5 @@
 import {cornerLegDepth, rect, tiles} from './geometry.js';
+import {fixtureCutout} from './fixtures.js';
 
 // Generic visual defaults. CAD/production values must come from the selected
 // product, measured room and selected finish/appliance specifications.
@@ -37,10 +38,10 @@ function asRects(item, bounds) {
     .map(([x0, x1, z0, z1]) => rect(item, (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0));
 }
 
-function componentCutout(item, kind, width, depth) {
+function componentCutout(item, kind, width, height, depth) {
   const defaultHole = kind === 'sink' ? {x: 0, z: 0.02, width: width * 0.54, depth: depth * 0.46}
     : kind === 'hob' ? {x: 0, z: 0.01, width: width * 0.84, depth: depth * 0.70} : null;
-  const hole = item.cutout === undefined ? defaultHole : item.cutout;
+  const hole = fixtureCutout(item, [width,height,depth], kind) ?? (item.cutout === undefined ? defaultHole : item.cutout);
   if (!hole || !Number.isFinite(hole.width) || !Number.isFinite(hole.depth)
       || hole.width <= 0 || hole.depth <= 0) return null;
   return rect(item, finiteOr(hole.x, 0), finiteOr(hole.z, 0), hole.width, hole.depth);
@@ -73,7 +74,7 @@ export function buildSurfaces(items, dimensions, catalog, colors, emit, options 
     if (top) {
       top.rects.push(...asRects(item, outline(w, d, kind, leg,
         Math.max(0, get('worktopOverhang', item)), Math.max(0, get('worktopBackOverhang', item)))));
-      const hole = componentCutout(item, kind, w, d);
+      const hole = componentCutout(item, kind, w, h, d);
       if (hole) {
         if (!holesByPlane.has(top.y)) holesByPlane.set(top.y, []);
         holesByPlane.get(top.y).push(hole);

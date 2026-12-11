@@ -70,6 +70,36 @@ with sync_playwright() as p:
     assert len(page.evaluate("JSON.parse(localStorage.getItem('blinckybill-studio-v07')).items"))==1
     page.locator("#copyLegacy").click()
     count(page,1)
+    page.locator("#list .item").first.click()
+    assert "Chiuvetă simplă" in page.locator("#fixturePrimary option").all_text_contents()[1]
+    page.locator("#fixturePrimary").select_option("sink-single")
+    page.locator("#fixtureFaucet").select_option("tap")
+    assert page.locator("#fixturePrimary option[value='hob']").is_disabled()
+    matches_status(page,"Piesa pentru blat a fost actualizată.")
+    assert "Baterie" in page.locator("#extraParts").inner_text()
+    page.locator("[data-studio-step='appliances']").click()
+    assert page.locator("#categoryFilter").input_value()=="3"
+    page.locator("#catalogSearch").fill("aragaz")
+    assert page.locator("#catalog button").count()==2
+    assert page.locator("#catalog button[data-catalog-id='range90']").count()==1
+    page.locator("#catalogSearch").fill("")
+    page.locator("#categoryFilter").select_option("all")
+
+    page.locator("#openingType").select_option("window")
+    page.locator("#openingWall").select_option("back")
+    page.locator("#openingOffset").fill("220")
+    page.locator("#openingSill").fill("95")
+    page.locator("#openingApply").click()
+    matches_status(page,"Golul a fost salvat.")
+    page.locator("#openingSelect").select_option("")
+    page.locator("#openingType").select_option("door")
+    page.locator("#openingWall").select_option("right")
+    page.locator("#openingOffset").fill("270")
+    page.locator("#openingApply").click()
+    matches_status(page,"Golul a fost salvat.")
+    assert page.locator("#openingSelect option").count()==3
+    page.locator("#top").click()
+    assert page.locator("#stage canvas").first.is_visible()
 
     page.locator("#catalogFilter").select_option("780")
     page.locator("#catalog [data-catalog-id='bz780-base-door-600']").click()
@@ -90,9 +120,18 @@ with sync_playwright() as p:
     with page.expect_download() as e: page.locator("#export").click()
     snapshot=json.loads(Path(e.value.path()).read_text())
     assert len(snapshot["items"])==3 and snapshot["items"][1]["plinth"]==130
+    assert snapshot["items"][0]["fixtures"]=={"primary":"sink-single","faucet":"tap"}
+    assert [(o["type"],o["wall"]) for o in snapshot["openings"]]==[("window","back"),("door","right")]
     upload(page,snapshot)
     matches_status(page,"Proiect încărcat.")
     count(page,3)
+    assert page.locator("#openingSelect option").count()==3
+    upload(page,base|{"items":[unit(x=0,z=-1.52)],"openings":[{"id":1,"type":"door","wall":"back","offset":2,"width":1,"height":2.1,"sill":0}]})
+    matches_status(page,"Import nereușit")
+    count(page,3)
+    page.locator("#openingSelect").select_option("2")
+    page.locator("#openingDelete").click()
+    assert page.locator("#openingSelect option").count()==2
 
     upload(page,base|{"items":[unit(size=[2.5,.72,.56])]})
     count(page,1)
@@ -127,4 +166,4 @@ with sync_playwright() as p:
     assert not errors,errors
     browser.close()
 server.shutdown()
-print("Desktop and narrow viewport: canvas, both languages, catalog, legacy copy/save/export, import validation, room limits, collision, undo passed.")
+print("Desktop and narrow viewport: canvas, both languages, catalog, legacy copy/save/export, import validation, room limits, fixture/door/window placement and round-trip, opening collisions, undo passed.")

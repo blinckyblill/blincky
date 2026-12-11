@@ -167,3 +167,11 @@ test('configured plinth height controls cabinet top levels; dishwasher joins onl
   nearly(boxes(dishwasher, 'worktop')[0].w, 1.2);
   nearly(boxes(dishwasher, 'plinth')[0].w, 0.6);
 });
+
+test('independent sink selection cuts the generated worktop on a rotated host', () => {
+  const support=item('base',1.2,.8,1,{fixtures:{primary:'sink-single'}});
+  const top=bounds(surfaces([support],{worktopOverhang:0,worktopBackOverhang:0}),'worktop');
+  assert.equal(area(top),600*560-460*380);
+  assert.equal(includes(top,1225,800),false);
+  assert.equal(includes(top,950,800),true);
+});

@@ -1,4 +1,19 @@
 import * as T from "three";
+import {
+  FIXTURES,
+  withFixture,
+  validFixtures,
+  fixtureCutout,
+  fixtureParts,
+} from "./fixtures.js";
+import {
+  WALLS,
+  OPENING_DEFAULTS,
+  wallLength,
+  validateOpenings,
+  wallTiles,
+  openingBlocker,
+} from "./openings.js";
 import { buildSurfaces } from "./surfaces.js";
 import {
   scanPlanes,
@@ -14,6 +29,7 @@ import {
   verticalOverlap,
   footprintsOverlap,
   footprintParts,
+  tiles,
 } from "./geometry.js";
 import {
   bruynzeelById,
@@ -186,7 +202,33 @@ const catalog = {
   fill10: ["Passtuk 10", 0.1, 0.72, 0.56, "filler"],
   fill15: ["Passtuk 15", 0.15, 0.72, 0.56, "filler"],
 };
-Object.assign(catalog, bruynzeelEntries);
+// These are editable planning presets, not specifications for real products.
+Object.assign(
+  catalog,
+  {
+    baseOpen60: ["Open onderkast 60", 0.6, 0.72, 0.56, "openBase"],
+    baseDrawerDoor60: [
+      "Onderkast lade en deur 60",
+      0.6,
+      0.72,
+      0.56,
+      "drawerDoor",
+    ],
+    wallOpen60: ["Open bovenkast 60", 0.6, 0.72, 0.32, "wallOpen"],
+    range60: ["Vrijstaand fornuis 60", 0.6, 0.9, 0.6, "range"],
+    range90: ["Vrijstaand fornuis 90", 0.9, 0.9, 0.6, "range"],
+    washer60: ["Wasmachine 60", 0.6, 0.85, 0.58, "laundry"],
+    dryer60: ["Droger 60", 0.6, 0.85, 0.6, "laundry"],
+    underCool60: ["Tafelmodel koelkast 60", 0.6, 0.85, 0.57, "fridge"],
+    dispenser60: ["Wijnkoeler 60", 0.6, 0.82, 0.56, "wine"],
+    wallOven60: ["Inbouwoven 60 (maatblok)", 0.6, 0.6, 0.55, "wallOven"],
+    islandBack120: ["Eiland achterpaneel 120", 1.2, 0.84, 0.022, "side"],
+  },
+  bruynzeelEntries,
+);
+const FLOOR_APPLIANCES = ["dish", "fridge", "range", "laundry", "wine"];
+const roomWalls = new Map();
+let openingSelection = "";
 const palette = [
   ["Cashmere", "#d5c9b6"],
   ["Wit", "#f4f2e9"],
@@ -209,7 +251,7 @@ const tops = {
     steel: "#b6c0c5",
     knob: "#222222",
   };
-let state = { w: 4.8, d: 3.6, items: [] },
+let state = { w: 4.8, d: 3.6, items: [], openings: [] },
   selected = null,
   scope = "all",
   finish = { color: palette[0][1], top: "oak", handle: "black" },
@@ -321,6 +363,7 @@ function init() {
       updateDirectXR(frame);
       updateXRDrag();
     }
+    toggleRoomWalls();
     renderer.render(scene, camera);
   });
 }
@@ -360,8 +403,81 @@ function updateViewLabel() {
 function roomBuild() {
   clearGroup(room);
   box(room, state.w, 0.08, state.d, 0, -0.045, 0, "#bba992");
-  box(room, state.w, 2.65, 0.09, 0, 1.325, -state.d / 2 - 0.045, "#f1ede4");
-  box(room, 0.09, 2.65, state.d, -state.w / 2 - 0.045, 1.325, 0, "#e6e2d9");
+  roomWalls.clear();
+  const wallThickness = 0.09;
+  for (const name of WALLS) {
+    const group = new T.Group();
+    const markers = new T.Group();
+    const side = name === "left" || name === "right";
+    const sign = name === "left" || name === "back" ? -1 : 1;
+    const length = wallLength(state, name);
+    const inner = (sign * (side ? state.w : state.d)) / 2;
+    const axis = inner + (sign * wallThickness) / 2;
+    const color = side ? "#e6e2d9" : "#f1ede4";
+    const segment = (
+      parent,
+      offset,
+      width,
+      sill,
+      height,
+      thickness,
+      color,
+      at = axis,
+    ) => {
+      const u = -length / 2 + offset + width / 2,
+        y = sill + height / 2;
+      return side
+        ? box(parent, thickness, height, width, at, y, u, color)
+        : box(parent, width, height, thickness, u, y, at, color);
+    };
+    for (const tile of wallTiles(state, name, state.openings))
+      segment(
+        group,
+        tile.offset,
+        tile.width,
+        tile.sill,
+        tile.height,
+        wallThickness,
+        color,
+      );
+    segment(markers, 0, length, 0.001, 0.005, 0.012, "#ae9a7a", inner);
+    for (const o of state.openings.filter((o) => o.wall === name)) {
+      const frame = Math.min(0.025, o.width / 4, o.height / 4);
+      const c = o.type === "door" ? "#9c7354" : "#60929d";
+      for (const x of [o.offset, o.offset + o.width - frame])
+        segment(group, x, frame, o.sill, o.height, 0.045, c, inner);
+      segment(
+        group,
+        o.offset,
+        o.width,
+        o.sill + o.height - frame,
+        frame,
+        0.045,
+        c,
+        inner,
+      );
+      segment(markers, o.offset, o.width, 0.004, 0.014, 0.025, c, inner);
+      if (o.type === "window") {
+        segment(group, o.offset, o.width, o.sill, frame, 0.045, c, inner);
+        const glass = segment(
+          group,
+          o.offset + frame,
+          o.width - 2 * frame,
+          o.sill + frame,
+          o.height - 2 * frame,
+          0.01,
+          "#98c9d6",
+          inner,
+        );
+        glass.material.transparent = true;
+        glass.material.opacity = 0.3;
+        glass.material.depthWrite = false;
+      }
+    }
+    room.add(group, markers);
+    roomWalls.set(name, group);
+  }
+  toggleRoomWalls();
   const pts = [];
   for (let x = -state.w / 2; x <= state.w / 2 + 0.001; x += 0.1)
     pts.push(
@@ -383,6 +499,18 @@ function roomBuild() {
       }),
     ),
   );
+}
+const cameraPosition = new T.Vector3();
+function toggleRoomWalls() {
+  if (!room.visible || !camera || roomWalls.size !== 4) return;
+  const inXR = renderer.xr.isPresenting;
+  (inXR ? renderer.xr.getCamera() : camera).getWorldPosition(cameraPosition);
+  const { x, z } = cameraPosition;
+  const active = inXR || currentView !== "top";
+  roomWalls.get("left").visible = active && (inXR || x >= -0.01);
+  roomWalls.get("right").visible = active && (inXR || x < -0.01);
+  roomWalls.get("back").visible = active && (inXR || z >= -0.01);
+  roomWalls.get("front").visible = active && (inXR || z < -0.01);
 }
 function handle(g, x, y, z, w, style, vertical = false) {
   if (style === "none") return;
@@ -425,13 +553,15 @@ function mount(a) {
   const k = catalog[a.type][4];
   return (
     a.mount ??
-    (k.startsWith("wallHood")
-      ? 1.55
-      : k === "worktop"
-        ? 0.84
-        : k.startsWith("wall")
-          ? 1.45
-          : 0)
+    (k === "wallOven"
+      ? 1.08
+      : k.startsWith("wallHood")
+        ? 1.55
+        : k === "worktop"
+          ? 0.84
+          : k.startsWith("wall")
+            ? 1.45
+            : 0)
   );
 }
 function isUpper(a) {
@@ -469,7 +599,7 @@ function alignUpper() {
     .filter(
       (b) =>
         !isUpper(b) &&
-        !["tall", "fridge", "side", "worktop", "filler"].includes(
+        !["tall", "side", "worktop", "filler", ...FLOOR_APPLIANCES].includes(
           catalog[b.type][4],
         ),
     )
@@ -503,6 +633,12 @@ function limits(a) {
   if (itemRecord(a)) return catalog[a.type].slice(1, 4).map((n) => [n, n]);
   const k = catalog[a.type][4];
   // Adjustable ranges for generic preview objects, not supplier specifications.
+  if (a.type === "islandBack120")
+    return [
+      [0.15, 4],
+      [0.1, 2.8],
+      [0.01, 0.1],
+    ];
   if (a.type === "plinthOnly")
     return [
       [0.15, 4],
@@ -515,7 +651,7 @@ function limits(a) {
       [0.8, 2.8],
       [0.01, 0.1],
     ];
-  if (k === "fridge")
+  if (FLOOR_APPLIANCES.includes(k))
     return [
       [0.4, 1.4],
       [0.7, 2.4],
@@ -624,6 +760,11 @@ function setSize(sz) {
     return;
   }
   const next = { ...a, size: sz };
+  if (!validFixtures(next, sz, catalog[next.type][4])) {
+    msg("Het element past niet op deze maat.");
+    updateUI();
+    return;
+  }
   if (!inside(next) || collide(next)) {
     msg("Kasten overlappen; wijziging geweigerd.");
     updateUI();
@@ -649,7 +790,7 @@ function cabinet(a) {
     y =
       wall || kind === "worktop"
         ? mount(a)
-        : ["dish", "fridge", "side"].includes(kind)
+        : [...FLOOR_APPLIANCES, "side"].includes(kind)
           ? 0
           : plinthHeight(a);
   const g = new T.Group();
@@ -665,11 +806,132 @@ function cabinet(a) {
     return g;
   }
   if (kind === "worktop") {
-    box(g, w, h, d, 0, h / 2, 0, tops[a.top]);
+    const hole = fixtureCutout(a, [w, h, d], kind);
+    if (hole) {
+      const mm = (n) => Math.round(n * 1000);
+      for (const tile of tiles(
+        [{ x0: mm(-w / 2), x1: mm(w / 2), z0: mm(-d / 2), z1: mm(d / 2) }],
+        [
+          {
+            x0: mm(hole.x - hole.w / 2),
+            x1: mm(hole.x + hole.w / 2),
+            z0: mm(hole.z - hole.d / 2),
+            z1: mm(hole.z + hole.d / 2),
+          },
+        ],
+      ))
+        box(
+          g,
+          (tile.x1 - tile.x0) / 1000,
+          h,
+          (tile.z1 - tile.z0) / 1000,
+          (tile.x1 + tile.x0) / 2000,
+          h / 2,
+          (tile.z1 + tile.z0) / 2000,
+          tops[a.top],
+        );
+    } else box(g, w, h, d, 0, h / 2, 0, tops[a.top]);
+    addFixtureMeshes(g, a, [w, h, d], kind, h);
     return g;
   }
   if (kind === "side") {
     box(g, w, h, d, 0, h / 2, 0, a.color);
+    return g;
+  }
+  if (["range", "laundry", "wine", "wallOven"].includes(kind)) {
+    const dark = "#252b30";
+    box(g, w - 0.006, h, d, 0, h / 2, 0, "#858e92", 0.38);
+    box(g, w - 0.019, h * 0.78, 0.018, 0, h * 0.46, d / 2 + 0.006, dark, 0.24);
+    if (kind === "laundry") {
+      const drum = new T.Mesh(
+        new T.CylinderGeometry(
+          Math.min(w, h) * 0.31,
+          Math.min(w, h) * 0.31,
+          0.026,
+          40,
+        ),
+        material("#b6c0c5", 0.65),
+      );
+      drum.rotation.x = Math.PI / 2;
+      drum.position.set(0, h * 0.48, d / 2 + 0.022);
+      g.add(drum);
+      const glass = new T.Mesh(
+        new T.CylinderGeometry(
+          Math.min(w, h) * 0.26,
+          Math.min(w, h) * 0.26,
+          0.012,
+          40,
+        ),
+        material("#35424a", 0.35),
+      );
+      glass.rotation.x = Math.PI / 2;
+      glass.position.set(0, h * 0.48, d / 2 + 0.038);
+      g.add(glass);
+    } else if (kind === "wine") {
+      for (let i = 1; i <= 5; i++)
+        box(
+          g,
+          w * 0.75,
+          0.009,
+          0.009,
+          0,
+          h * 0.15 + i * h * 0.11,
+          d / 2 + 0.019,
+          "#736159",
+        );
+    } else {
+      box(
+        g,
+        w * 0.82,
+        h * 0.38,
+        0.015,
+        0,
+        h * 0.48,
+        d / 2 + 0.021,
+        "#15191d",
+        0.35,
+      );
+      box(
+        g,
+        w * 0.72,
+        0.018,
+        0.025,
+        0,
+        h * 0.73,
+        d / 2 + 0.026,
+        "#a5a9a9",
+        0.62,
+      );
+      if (kind === "range") {
+        box(g, w - 0.008, 0.01, d - 0.008, 0, h - 0.006, 0, "#151519", 0.3);
+        for (const x of [-1, 1])
+          for (const z of [-1, 1]) {
+            const ring = new T.Mesh(
+              new T.RingGeometry(
+                Math.min(w, d) * 0.108,
+                Math.min(w, d) * 0.116,
+                32,
+              ),
+              new T.MeshBasicMaterial({ color: 0x929292, side: T.DoubleSide }),
+            );
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.set(x * w * 0.23, h + 0.001, z * d * 0.23);
+            g.add(ring);
+          }
+      }
+    }
+    const indicator = kind === "wine" ? "#bca472" : "#7896a3";
+    box(
+      g,
+      w * 0.19,
+      0.017,
+      0.007,
+      w * 0.24,
+      h * 0.905,
+      d / 2 + 0.012,
+      indicator,
+      0.2,
+    );
     return g;
   }
   if (kind === "fridge" || kind === "dish") {
@@ -762,7 +1024,8 @@ function cabinet(a) {
     box(g, board, h, d, -(w - board) / 2, h / 2, 0, a.color);
     box(g, board, h, d, (w - board) / 2, h / 2, 0, a.color);
     box(g, w - 2 * board, board, d, 0, board / 2, 0, a.color);
-    box(g, w - 2 * board, board, d, 0, h - board / 2, 0, a.color);
+    if (!a.fixtures?.primary)
+      box(g, w - 2 * board, board, d, 0, h - board / 2, 0, a.color);
     box(
       g,
       w - 2 * board,
@@ -773,9 +1036,26 @@ function cabinet(a) {
       -(d - board) / 2,
       "#ded9ce",
     );
+    addFixtureMeshes(g, a, [w, h, d], kind, h + WORKTOP_THICKNESS);
     return g;
   }
-  box(g, w - 0.007, h, d, 0, h / 2, 0, "#ded9ce");
+  if (a.fixtures?.primary) {
+    // Leave the cabinet top open so the bowl/cutout is visually accessible.
+    const board = Math.min(0.018, w / 8, h / 8, d / 8);
+    box(g, board, h, d, -(w - board) / 2, h / 2, 0, "#ded9ce");
+    box(g, board, h, d, (w - board) / 2, h / 2, 0, "#ded9ce");
+    box(g, w - 2 * board, board, d, 0, board / 2, 0, "#ded9ce");
+    box(
+      g,
+      w - 2 * board,
+      h - 2 * board,
+      board,
+      0,
+      h / 2,
+      -(d - board) / 2,
+      "#ded9ce",
+    );
+  } else box(g, w - 0.007, h, d, 0, h / 2, 0, "#ded9ce");
   const frontZ = d / 2 + 0.011;
   function panel(
     pw,
@@ -949,7 +1229,12 @@ function cabinet(a) {
       }
     }
   }
+  addFixtureMeshes(g, a, [w, h, d], kind, h + WORKTOP_THICKNESS);
   return g;
+}
+function addFixtureMeshes(g, a, dims, kind, top) {
+  for (const p of fixtureParts(a, dims, kind))
+    box(g, p.w, p.h, p.d, p.x, top + p.y, p.z, p.color, p.metal ?? 0);
 }
 function refreshSurfaces() {
   if (!generated) return;
@@ -1008,7 +1293,7 @@ function verticalRange(a) {
   const k = catalog[a.type][4],
     h = dimensions(a)[1];
   if (mountable(a)) return [mount(a), mount(a) + h];
-  if (["dish", "fridge", "side"].includes(k)) return [0, h];
+  if ([...FLOOR_APPLIANCES, "side"].includes(k)) return [0, h];
   return [
     0,
     plinthHeight(a) +
@@ -1022,6 +1307,16 @@ function sameLevel(a, b) {
 function collide(a) {
   const range = verticalRange(a),
     footprint = footprints(a);
+  if (
+    state.openings.some((o) => {
+      const b = openingBlocker(state, o);
+      return (
+        verticalOverlap(range, b.vertical) &&
+        footprintsOverlap(footprint, [b.footprint])
+      );
+    })
+  )
+    return true;
   return state.items.some(
     (b) =>
       a.id !== b.id &&
@@ -1040,7 +1335,7 @@ function snapPosition(a) {
     for (const b of state.items) {
       if (
         isUpper(b) ||
-        ["tall", "fridge", "side", "worktop", "filler"].includes(
+        ["tall", "side", "worktop", "filler", ...FLOOR_APPLIANCES].includes(
           catalog[b.type][4],
         ) ||
         a.r !== b.r
@@ -1144,7 +1439,7 @@ function add(type, px, pz) {
     isUpper(a) &&
     prev &&
     !isUpper(prev) &&
-    !["tall", "fridge", "side", "worktop", "filler"].includes(
+    !["tall", "side", "worktop", "filler", ...FLOOR_APPLIANCES].includes(
       catalog[prev.type][4],
     )
   ) {
@@ -1214,6 +1509,9 @@ function updateUI() {
   $("hingeField").hidden = !supportsHinge(a);
   $("hinge").value = hingeSide(a);
   renderCatalogDetails(a);
+  renderExtraParts();
+  renderFixtureControls(a);
+  renderOpeningList();
   syncContext();
 }
 function move(dx, dz, dr = 0) {
@@ -1465,7 +1763,8 @@ function xrEnd(c) {
 function demo() {
   deleted = [];
   $("context").hidden = true;
-  state = { w: 4.8, d: 3.6, items: [] };
+  state = { w: 4.8, d: 3.6, items: [], openings: [] };
+  openingSelection = "";
   serial = 0;
   selected = null;
   for (const type of [
@@ -1481,6 +1780,38 @@ function demo() {
   ])
     add(type);
   add("island90", 0.2, 0.65);
+  const island = selectedItem();
+  if (island) {
+    const fixture = withFixture(
+      island,
+      "primary",
+      "hob",
+      dimensions(island),
+      catalog[island.type][4],
+    );
+    if (fixture) Object.assign(island, fixture);
+  }
+  const openings = [
+    {
+      id: 1,
+      type: "window",
+      wall: "right",
+      offset: 0.8,
+      width: 1.2,
+      height: 1,
+      sill: 1.1,
+    },
+    {
+      id: 2,
+      type: "door",
+      wall: "front",
+      offset: 0.45,
+      width: 0.9,
+      height: 2.1,
+      sill: 0,
+    },
+  ];
+  if (!validateOpenings(state, openings)) state.openings = openings;
   selected = null;
   $("roomW").value = 480;
   $("roomD").value = 360;
@@ -1490,7 +1821,14 @@ function demo() {
   msg("Voorbeeldkeuken geladen.");
 }
 function snapshot() {
-  return { version: 1, w: state.w, d: state.d, items: state.items, finish };
+  return {
+    version: 1,
+    w: state.w,
+    d: state.d,
+    items: state.items,
+    openings: state.openings,
+    finish,
+  };
 }
 function validate(s) {
   if (
@@ -1506,6 +1844,14 @@ function validate(s) {
     s.items.length > 200
   )
     throw Error("Ongeldig project");
+  if (
+    s.openings !== undefined &&
+    (!Array.isArray(s.openings) ||
+      s.openings.length > 64 ||
+      s.openings.some((o) => !Number.isSafeInteger(o?.id) || o.id < 1) ||
+      validateOpenings(s, s.openings))
+  )
+    throw Error("Ongeldige muuropeningen.");
   const validColor = (c) => typeof c === "string" && /^#[a-f0-9]{6}$/i.test(c);
   const ids = new Set();
   for (const a of s.items) {
@@ -1538,6 +1884,8 @@ function validate(s) {
     if (a.plinth !== undefined && !plinthOptions(a)?.includes(a.plinth))
       throw Error("Ongeldige plinthoogte.");
 
+    if (!validFixtures(a, dimensions(a), catalog[a.type][4]))
+      throw Error("Het element past niet op deze maat.");
     ids.add(a.id);
     if (!inside(a, s)) throw Error("Kast buiten de ruimte");
   }
@@ -1549,6 +1897,15 @@ function restore(s) {
     w: s.w,
     d: s.d,
     items: s.items.map((a) => ({ ...a, hinge: hingeSide(a) })),
+    openings: (s.openings ?? []).map((o) => ({
+      id: o.id,
+      type: o.type,
+      wall: o.wall,
+      offset: o.offset,
+      width: o.width,
+      height: o.height,
+      sill: o.sill,
+    })),
   };
   const previous = state;
   state = next;
@@ -1556,6 +1913,7 @@ function restore(s) {
     state = previous;
     throw Error("Overlappende kasten");
   }
+  openingSelection = "";
   serial = Math.max(0, ...state.items.map((a) => a.id));
   selected = null;
   deleted = [];
@@ -2075,6 +2433,12 @@ function applyRoomSize(w, d, preserve = false) {
     d: Math.round(d * 1000) / 1000,
     items: state.items.map((a) => ({ ...a })),
   };
+  if (validateOpenings(next, next.openings)) {
+    $("roomW").value = state.w * 100;
+    $("roomD").value = state.d * 100;
+    msg("De opening past niet op de muur.");
+    return false;
+  }
   const old = state;
   state = next;
   if (
@@ -2385,7 +2749,7 @@ function category(k, id = "") {
     return 4;
   if (
     k.startsWith("wallHood") ||
-    ["hob", "oven", "dish", "fridge", "wallMicro"].includes(k) ||
+    ["hob", "oven", "wallOven", "wallMicro", ...FLOOR_APPLIANCES].includes(k) ||
     id.startsWith("tower")
   )
     return 3;
@@ -2478,7 +2842,27 @@ function drawXR() {
       );
     if (enabled) xrButtons.push({ x, y, w, h, fn });
   }
-  if (xrPage === "settings") {
+  if (xrPage === "fixtures") {
+    for (const [id, rec] of Object.entries(FIXTURES)) {
+      const slot = id === "tap" ? "faucet" : "primary";
+      b(
+        rec[document.documentElement.lang] ?? rec.nl,
+        () => selectFixture(slot, id),
+        !!a && !!withFixture(a, slot, id, dimensions(a), catalog[a.type][4]),
+      );
+    }
+    b(
+      "Verwijder bladapparaat",
+      () => selectFixture("primary", null),
+      !!a?.fixtures?.primary,
+    );
+    b(
+      "Verwijder kraan",
+      () => selectFixture("faucet", null),
+      !!a?.fixtures?.faucet,
+    );
+    b("Terug", () => (xrPage = "main"));
+  } else if (xrPage === "settings") {
     b(
       xrText(
         "Magnetisch " + (snapEnabled ? "AAN" : "UIT"),
@@ -2674,6 +3058,14 @@ function drawXR() {
       },
       !!a,
     );
+    b(
+      "Werkbladelementen",
+      () => {
+        xrPage = "fixtures";
+        placement = null;
+      },
+      !!a,
+    );
     b(xrText("Instellingen", "Setări"), () => {
       xrPage = "settings";
       placement = null;
@@ -2709,8 +3101,28 @@ function drawXR() {
 function renderCatalog() {
   const filter = $("catalogFilter").value,
     container = $("catalog");
+  const categoryFilter = $("categoryFilter").value;
+  const normalize = (value) =>
+    value
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "")
+      .trim();
+  const query = normalize($("catalogSearch").value);
   container.replaceChildren();
-  for (const [id, [label, w]] of Object.entries(catalog)) {
+  for (const [id, [label, w, , , kind]] of Object.entries(catalog)) {
+    if (
+      categoryFilter !== "all" &&
+      String(category(kind, id)) !== categoryFilter
+    )
+      continue;
+    if (
+      query &&
+      !normalize(catalogLabel(id, label) + " " + label + " " + id).includes(
+        query,
+      )
+    )
+      continue;
     const rec = bruynzeelById[id];
     if (
       filter === "generic"
@@ -2737,6 +3149,7 @@ function renderCatalog() {
       : t("Geverifieerde catalogusmaten. Modellen zijn schematisch.") +
         " " +
         t("Openbare catalogus: geen volledig fabrieksassortiment.");
+  $("catalogEmpty").hidden = container.childElementCount > 0;
   renderCatalogInventory();
 }
 function renderCatalogInventory() {
@@ -2811,9 +3224,205 @@ function renderCatalogDetails(a) {
   };
 }
 
+function selectFixture(slot, id) {
+  const a = selectedItem();
+  if (!a) return;
+  const next = withFixture(a, slot, id, dimensions(a), catalog[a.type][4]);
+  if (!next) {
+    msg("Het element past niet op deze maat.");
+    renderFixtureControls(a);
+    return;
+  }
+  // An empty slot may remove the property, which Object.assign alone cannot do.
+  if (next.fixtures) a.fixtures = next.fixtures;
+  else delete a.fixtures;
+  rebuild();
+  msg("Werkbladelement bijgewerkt.");
+  drawXR();
+}
+function renderFixtureControls(a) {
+  const host = $("fixtureHost");
+  host.textContent = a
+    ? itemLabel(a)
+    : t("Selecteer een kast of los werkblad.");
+  const lang = document.documentElement.lang;
+  for (const [slot, id] of [
+    ["primary", "fixturePrimary"],
+    ["faucet", "fixtureFaucet"],
+  ]) {
+    const select = $(id);
+    select.replaceChildren(new Option(t("Geen"), ""));
+    let count = 0;
+    for (const [key, f] of Object.entries(FIXTURES)) {
+      if ((key === "tap" ? "faucet" : "primary") !== slot) continue;
+      const option = new Option(f[lang] ?? f.nl ?? key, key);
+      option.disabled =
+        !a || !withFixture(a, slot, key, dimensions(a), catalog[a.type][4]);
+      if (!option.disabled) count++;
+      select.append(option);
+    }
+    select.value = a?.fixtures?.[slot] ?? "";
+    select.disabled = !a || (!count && !select.value);
+  }
+}
+function openingName(o) {
+  const key = { door: "Deur", window: "Raam" }[o.type];
+  const wall = {
+    back: "Achtermuur",
+    front: "Voormuur",
+    left: "Linkermuur",
+    right: "Rechtermuur",
+  }[o.wall];
+  return (
+    t(key) + " · " + t(wall) + " · " + Math.round(o.offset * 1000) / 10 + " cm"
+  );
+}
+function renderOpeningList() {
+  const select = $("openingSelect");
+  select.replaceChildren(
+    new Option(t("Nieuwe opening"), ""),
+    ...state.openings.map((o) => new Option(openingName(o), String(o.id))),
+  );
+  select.value = openingSelection;
+  $("openingDelete").disabled = !openingSelection;
+}
+function fillOpening(o) {
+  const type = o?.type ?? $("openingType").value;
+  const base = o ?? OPENING_DEFAULTS[type];
+  $("openingType").value = type;
+  $("openingWall").value = o?.wall ?? $("openingWall").value;
+  $("openingOffset").value = Math.round((base.offset ?? 0.4) * 1000) / 10;
+  $("openingWidth").value = Math.round(base.width * 1000) / 10;
+  $("openingHeight").value = Math.round(base.height * 1000) / 10;
+  $("openingSill").value = Math.round(base.sill * 1000) / 10;
+  $("openingSill").disabled = type === "door";
+}
+function applyOpening() {
+  const type = $("openingType").value;
+  const fromCm = (id) =>
+    $(id).value === "" ? NaN : Math.round(Number($(id).value) * 10) / 1000;
+  const newId = Math.max(0, ...state.openings.map((o) => o.id)) + 1;
+  if (
+    !openingSelection &&
+    (state.openings.length >= 64 || !Number.isSafeInteger(newId))
+  ) {
+    msg("Te veel muuropeningen.");
+    return;
+  }
+  const candidate = {
+    id: openingSelection ? Number(openingSelection) : newId,
+    type,
+    wall: $("openingWall").value,
+    offset: fromCm("openingOffset"),
+    width: fromCm("openingWidth"),
+    height: fromCm("openingHeight"),
+    sill: type === "door" ? 0 : fromCm("openingSill"),
+  };
+  const prev = state.openings;
+  const openings = [...prev.filter((o) => o.id !== candidate.id), candidate];
+  const error = validateOpenings(state, openings);
+  if (error) {
+    msg(
+      error === "overlap"
+        ? "Muuropeningen overlappen."
+        : "De opening past niet op de muur.",
+    );
+    return;
+  }
+  state.openings = openings;
+  if (state.items.some(collide)) {
+    state.openings = prev;
+    msg("Een kast blokkeert de opening.");
+    return;
+  }
+  openingSelection = String(candidate.id);
+  roomBuild();
+  rebuild();
+  msg("Muuropening opgeslagen.");
+}
+function renderExtraParts() {
+  const output = $("extraParts"),
+    counts = new Map();
+  const push = (key) => counts.set(key, (counts.get(key) ?? 0) + 1);
+  for (const a of state.items)
+    for (const id of Object.values(a.fixtures ?? {})) {
+      const rec = FIXTURES[id];
+      if (rec) push(rec[document.documentElement.lang] ?? rec.nl);
+    }
+  for (const o of state.openings) push(t(o.type === "door" ? "Deur" : "Raam"));
+  output.replaceChildren();
+  for (const [label, n] of counts) {
+    const li = document.createElement("li");
+    li.textContent = n + " × " + label;
+    output.append(li);
+  }
+  output.hidden = !counts.size;
+}
+function goToStep(step) {
+  const targets = {
+    room: "roomHeading",
+    cabinets: "catalogHeading",
+    appliances: "catalogHeading",
+    finishes: "finishHeading",
+    parts: "partHeading",
+  };
+  if (step === "cabinets" || step === "appliances") {
+    $("catalogSearch").value = "";
+    $("categoryFilter").value = step === "cabinets" ? "0" : "3";
+    if (step === "appliances") $("catalogFilter").value = "generic";
+    renderCatalog();
+  }
+  $(targets[step])?.scrollIntoView({ block: "start", behavior: "auto" });
+}
+function wireLayoutTools() {
+  for (const b of document.querySelectorAll("[data-studio-step]")) {
+    b.onclick = () => goToStep(b.dataset.studioStep);
+  }
+
+  $("fixturePrimary").onchange = (e) =>
+    selectFixture("primary", e.target.value || null);
+  $("fixtureFaucet").onchange = (e) =>
+    selectFixture("faucet", e.target.value || null);
+  $("openingSelect").onchange = (e) => {
+    openingSelection = e.target.value;
+    fillOpening(state.openings.find((o) => String(o.id) === openingSelection));
+    $("openingDelete").disabled = !openingSelection;
+  };
+  $("openingType").onchange = () => {
+    const existing = state.openings.find(
+      (o) => String(o.id) === openingSelection,
+    );
+    fillOpening(
+      existing
+        ? {
+            ...existing,
+            ...OPENING_DEFAULTS[$("openingType").value],
+            type: $("openingType").value,
+          }
+        : null,
+    );
+  };
+  $("openingApply").onclick = applyOpening;
+  $("openingDelete").onclick = () => {
+    if (!openingSelection) return;
+    state.openings = state.openings.filter(
+      (o) => String(o.id) !== openingSelection,
+    );
+    openingSelection = "";
+    fillOpening();
+    roomBuild();
+    rebuild();
+    msg("Muuropening verwijderd.");
+  };
+  fillOpening();
+}
+
 function wire() {
   wireContext();
   $("catalogFilter").onchange = renderCatalog;
+  $("categoryFilter").onchange = renderCatalog;
+  $("catalogSearch").oninput = renderCatalog;
+  wireLayoutTools();
   $("copyLegacy").onclick = () => {
     try {
       const saved = localStorage.getItem(LEGACY_KEY);

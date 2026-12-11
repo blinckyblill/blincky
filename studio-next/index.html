@@ -345,6 +345,60 @@
           min-height: 0;
         }
       }
+      .studio-steps {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.3rem;
+        margin-bottom: 0.75rem;
+      }
+      .studio-steps button {
+        padding: 0.35rem 0.5rem;
+        font-size: 0.81rem;
+        background: #f8f2e7;
+      }
+      .studio-steps button::before {
+        content: attr(data-step-index) ". ";
+        font-weight: bold;
+        color: #6b5228;
+      }
+      #extraParts {
+        padding-left: 1rem;
+      }
+      .quick-tools {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        margin: 0.5rem 0;
+      }
+      .quick-tools a {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        color: var(--ink);
+        padding: 0.35rem 0.5rem;
+        font-size: 0.85rem;
+      }
+      #catalog {
+        max-height: min(45dvh, 360px);
+        overflow: auto;
+        overscroll-behavior: contain;
+      }
+      #catalogSearch {
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 0.5rem;
+        margin: 0.2rem 0;
+      }
+      #fixturePrimary,
+      #fixtureFaucet,
+      #openingSelect {
+        max-width: 100%;
+      }
+      #openingTools,
+      .kit-tools {
+        border-top: 1px solid var(--line);
+        margin: 0.6rem 0;
+      }
       #catalogFilter {
         width: 100%;
       }
@@ -464,7 +518,51 @@
     </header>
     <main>
       <aside>
-        <h2 data-i18n="01 / Kasten toevoegen">01 / Kasten toevoegen</h2>
+        <nav class="studio-steps" aria-label="Studio">
+          <button
+            type="button"
+            data-studio-step="room"
+            data-step-index="1"
+            data-i18n="Ruimte"
+          >
+            Ruimte
+          </button>
+          <button
+            type="button"
+            data-studio-step="cabinets"
+            data-step-index="2"
+            data-i18n="Kasten"
+          >
+            Kasten
+          </button>
+          <button
+            type="button"
+            data-studio-step="appliances"
+            data-step-index="3"
+            data-i18n="Apparaten"
+          >
+            Apparaten
+          </button>
+          <button
+            type="button"
+            data-studio-step="finishes"
+            data-step-index="4"
+            data-i18n="Bladen en afwerking"
+          >
+            Bladen en afwerking
+          </button>
+          <button
+            type="button"
+            data-studio-step="parts"
+            data-step-index="5"
+            data-i18n="Stuklijst"
+          >
+            Stuklijst
+          </button>
+        </nav>
+        <h2 id="catalogHeading" data-i18n="01 / Kasten toevoegen">
+          01 / Kasten toevoegen
+        </h2>
         <label for="catalogFilter" data-i18n="Catalogus">Catalogus</label>
         <select id="catalogFilter">
           <option value="generic" data-i18n="Vrij ontwerp">Vrij ontwerp</option>
@@ -474,7 +572,42 @@
           <option value="700">Bruynzeel 700</option>
           <option value="780">Bruynzeel 780</option>
         </select>
+        <div class="field">
+          <label for="categoryFilter" data-i18n="Categorie">Categorie</label>
+          <select id="categoryFilter">
+            <option value="all" data-i18n="Alle onderdelen">
+              Alle onderdelen
+            </option>
+            <option value="0" data-i18n="Onderkasten">Onderkasten</option>
+            <option value="1" data-i18n="Bovenkasten">Bovenkasten</option>
+            <option value="2" data-i18n="Hoge kasten">Hoge kasten</option>
+            <option value="3" data-i18n="Apparaten">Apparaten</option>
+            <option value="4" data-i18n="Werkbladen en panelen">
+              Werkbladen en panelen
+            </option>
+          </select>
+        </div>
+        <label for="catalogSearch" data-i18n="Zoek onderdelen"
+          >Zoek onderdelen</label
+        >
+        <input id="catalogSearch" type="search" autocomplete="off" />
         <p id="catalogNotice" class="notice"></p>
+        <div class="quick-tools">
+          <a href="#openingTools" data-i18n="Deuren en ramen"
+            >Deuren en ramen</a
+          >
+          <a href="#fixtureTools" data-i18n="Spoelbak, kraan en kookplaat"
+            >Spoelbak, kraan en kookplaat</a
+          >
+        </div>
+        <p
+          id="catalogEmpty"
+          class="notice"
+          data-i18n="Geen onderdelen in deze selectie."
+          hidden
+        >
+          Geen onderdelen in deze selectie.
+        </p>
         <div class="catalog" id="catalog"></div>
         <details id="catalogInventory" class="notice" hidden>
           <summary data-i18n="Inventaris en bronnen">
@@ -482,7 +615,7 @@
           </summary>
           <ul id="catalogInventoryRows"></ul>
         </details>
-        <h3 data-i18n="Ruimte">Ruimte</h3>
+        <h3 id="roomHeading" data-i18n="Ruimte">Ruimte</h3>
         <div class="field">
           <label for="roomW" data-i18n="Breedte (cm)">Breedte (cm)</label
           ><input
@@ -508,6 +641,68 @@
         <button id="roomApply" data-i18n="Ruimte aanpassen">
           Ruimte aanpassen
         </button>
+        <section id="openingTools">
+          <h3 data-i18n="Deuren en ramen">Deuren en ramen</h3>
+          <label for="openingSelect" data-i18n="Muuropening">Muuropening</label>
+          <select id="openingSelect"></select>
+          <div class="field">
+            <label for="openingType" data-i18n="Type opening"
+              >Type opening</label
+            >
+            <select id="openingType">
+              <option value="door" data-i18n="Deur">Deur</option>
+              <option value="window" data-i18n="Raam">Raam</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="openingWall" data-i18n="Muur">Muur</label>
+            <select id="openingWall">
+              <option value="back" data-i18n="Achtermuur">Achtermuur</option>
+              <option value="front" data-i18n="Voormuur">Voormuur</option>
+              <option value="left" data-i18n="Linkermuur">Linkermuur</option>
+              <option value="right" data-i18n="Rechtermuur">Rechtermuur</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="openingOffset" data-i18n="Afstand langs de muur (cm)"
+              >Afstand langs de muur (cm)</label
+            >
+            <input id="openingOffset" type="number" step="0.1" min="0" />
+          </div>
+          <div class="field">
+            <label for="openingWidth" data-i18n="Breedte (cm)"
+              >Breedte (cm)</label
+            >
+            <input id="openingWidth" type="number" step="0.1" min="10" />
+          </div>
+          <div class="field">
+            <label for="openingHeight" data-i18n="Openinghoogte (cm)"
+              >Openinghoogte (cm)</label
+            >
+            <input id="openingHeight" type="number" step="0.1" min="10" />
+          </div>
+          <div class="field">
+            <label for="openingSill" data-i18n="Hoogte onderkant (cm)"
+              >Hoogte onderkant (cm)</label
+            >
+            <input id="openingSill" type="number" step="0.1" min="0" />
+          </div>
+          <p
+            class="notice"
+            data-i18n="Meet in het bovenaanzicht vanaf links of op de zijmuur vanaf achteren."
+          >
+            Meet in het bovenaanzicht vanaf links of op de zijmuur vanaf
+            achteren.
+          </p>
+          <div class="row">
+            <button id="openingApply" data-i18n="Opening opslaan">
+              Opening opslaan
+            </button>
+            <button id="openingDelete" data-i18n="Opening wissen">
+              Opening wissen
+            </button>
+          </div>
+        </section>
         <h3 data-i18n="Project">Project</h3>
         <button
           id="copyLegacy"
@@ -632,7 +827,7 @@
             Alle kasten</button
           ><button id="one" data-i18n="Geselecteerd">Geselecteerd</button>
         </div>
-        <h3 data-i18n="Frontkleur">Frontkleur</h3>
+        <h3 id="finishHeading" data-i18n="Frontkleur">Frontkleur</h3>
         <div class="swatches" id="colors"></div>
         <div class="field">
           <label for="custom" data-i18n="Eigen kleur">Eigen kleur</label
@@ -665,6 +860,30 @@
         <div id="selection" class="notice" data-i18n="Klik op een kast.">
           Klik op een kast.
         </div>
+        <section id="fixtureTools" class="kit-tools">
+          <h3 data-i18n="Spoelbak, kraan en kookplaat">
+            Spoelbak, kraan en kookplaat
+          </h3>
+          <p id="fixtureHost" class="notice"></p>
+          <div class="field">
+            <label for="fixturePrimary" data-i18n="Werkbladelement"
+              >Werkbladelement</label
+            >
+            <select id="fixturePrimary"></select>
+          </div>
+          <div class="field">
+            <label for="fixtureFaucet" data-i18n="Losse kraan"
+              >Losse kraan</label
+            >
+            <select id="fixtureFaucet"></select>
+          </div>
+          <p
+            class="notice"
+            data-i18n="Past in de tekening; controleer werkelijke inbouw en aansluitingen."
+          >
+            Past in de tekening; controleer werkelijke inbouw en aansluitingen.
+          </p>
+        </section>
         <div id="sourceDetails" class="notice" hidden>
           <a
             id="sourceProduct"
@@ -701,8 +920,9 @@
         ><button id="undoDelete" data-i18n="Ongedaan maken">
           Ongedaan maken
         </button>
-        <h3 data-i18n="Onderdelen">Onderdelen</h3>
+        <h3 id="partHeading" data-i18n="Onderdelen">Onderdelen</h3>
         <div id="list"></div>
+        <ul id="extraParts" class="notice" hidden></ul>
         <div class="stats">
           <strong id="count" data-i18n="0 kasten">0 kasten</strong
           ><small data-i18n="Voorlopige stuklijst">Voorlopige stuklijst</small>
