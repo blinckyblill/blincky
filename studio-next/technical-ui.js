@@ -100,12 +100,18 @@ function dimChain(g, items, width, scale, origin, y) {
       );
   }
 }
-function plan(parent, data, names, t) {
+const planNames = { floor: "Onderkasten en hoge kasten", upper: "Bovenkasten" };
+function plan(parent, data, names, t, layer) {
   const s = Math.min(740 / data.w, 455 / data.d),
     height = data.d * s + 132,
     x0 = (920 - data.w * s) / 2,
     z0 = 57;
-  const g = plot(parent, height, t("Plattegrond met maten"));
+  const g = plot(
+    parent,
+    height,
+    t("Plattegrond met maten") + " · " + t(planNames[layer]),
+  );
+  g.dataset.planLayer = layer;
   const x = (mm) => x0 + mm * s,
     z = (mm) => z0 + mm * s;
   block(g, x(0), z(0), data.w * s, data.d * s, "#fbfcfc");
@@ -145,35 +151,96 @@ function plan(parent, data, names, t) {
         rule(g, x(data.w), z(o.from), x(data.w), z(o.to), col, r);
     }
   }
-  const ordered = [...data.plan].sort(
-    (a, b) => Number(upper(a)) - Number(upper(b)),
-  );
-  for (const p of ordered) {
+  const visible = data.plan
+    .filter((p) => upper(p) === (layer === "upper"))
+    .sort(
+      (a, b) => Number(a.kind === "worktop") - Number(b.kind === "worktop"),
+    );
+  for (const p of visible) {
+    const m = p.measures,
+      dim = m ? [m.w, m.d].map((n) => n ?? "—").join("×") : "";
+    const manual = p.kind === "worktop";
+    const link = svgElt("a", g, {
+      href: "#technical-measure-" + p.id,
+      "aria-label": "#" + p.id + (dim ? " · " + dim + " mm" : ""),
+      class: "technical-part-link",
+    });
+    svgElt("title", link, {}, "#" + p.id + (dim ? " · " + dim + " mm" : ""));
     const attrs = { "data-part-id": p.id };
-    if (upper(p))
-      Object.assign(attrs, { "stroke-dasharray": "5 4", "fill-opacity": 0.28 });
+    if (manual) attrs["stroke-dasharray"] = "5 3";
     for (const r of p.rects)
       block(
-        g,
+        link,
         x(r.x0),
         z(r.z0),
         (r.x1 - r.x0) * s,
         (r.z1 - r.z0) * s,
-        upper(p) ? "#bedbdf" : "#dce7e7",
+        manual ? "none" : layer === "upper" ? "#cee4e6" : "#dce7e7",
         attrs,
       );
     const r = [...p.rects].sort(
       (a, b) => (b.x1 - b.x0) * (b.z1 - b.z0) - (a.x1 - a.x0) * (a.z1 - a.z0),
     )[0];
-    if (r && (r.x1 - r.x0) * s >= 20 && (r.z1 - r.z0) * s >= 16)
-      word(
-        g,
-        x((r.x0 + r.x1) / 2),
-        z((r.z0 + r.z1) / 2) + (upper(p) ? 12 : 0),
-        "#" + p.id,
-        { "font-size": 13 },
-      );
+    if (!r || manual) continue;
+    const rw = (r.x1 - r.x0) * s,
+      rh = (r.z1 - r.z0) * s;
+    const cx = x((r.x0 + r.x1) / 2),
+      cz = z((r.z0 + r.z1) / 2);
+    const withSize = dim && rw >= dim.length * 7 + 6 && rh >= 35;
+    if (rw >= 17 && rh >= 15)
+      word(link, cx, cz + (withSize ? -1 : 4), "#" + p.id, {
+        "font-size": 15,
+        "font-weight": 680,
+      });
+    if (withSize)
+      word(link, cx, cz + 16, dim, {
+        "font-size": 13,
+        "font-weight": 650,
+        "data-plan-dims": p.id,
+      });
   }
+}
+
+function layerPlan(figure, root, { data, names, t }) {
+  const hasUpper = data.plan.some(upper);
+  const hasLower = data.plan.some((p) => !upper(p));
+  const controls = elt("nav", figure);
+  controls.className = "technical-plan-tabs";
+  controls.setAttribute("aria-label", t("Kastlaag kiezen"));
+  controls.hidden = !hasUpper;
+  const panels = new Map(),
+    buttons = new Map();
+  function activate(key) {
+    for (const [k, panel] of panels) panel.dataset.active = String(k === key);
+    for (const [k, b] of buttons)
+      b.setAttribute("aria-pressed", String(k === key));
+    root.dataset.planLayer = key;
+  }
+  for (const key of hasUpper ? ["floor", "upper"] : ["floor"]) {
+    const button = elt("button", controls, t(planNames[key]));
+    button.type = "button";
+    button.dataset.layer = key;
+    button.onclick = () => activate(key);
+    buttons.set(key, button);
+    const panel = elt("div", figure);
+    panel.className = "technical-plan-layer";
+    panel.dataset.layer = key;
+    panels.set(key, panel);
+    plan(panel, data, names, t, key);
+  }
+  activate(
+    hasUpper && (root.dataset.planLayer === "upper" || !hasLower)
+      ? "upper"
+      : "floor",
+  );
+  elt(
+    "small",
+    figure,
+    t(
+      "Op het plan: kastbreedte × diepte in mm. Kies een kastnummer voor alle maten.",
+    ),
+  );
+  return hasUpper;
 }
 
 function elevation(parent, wall, t) {
@@ -381,7 +448,7 @@ export function renderTechnical(
   grid.className = "technical-grid";
   const floor = elt("figure", grid);
   elt("figcaption", floor, t("Plattegrond met maten"));
-  plan(floor, data, names, t);
+  const hasUpper = layerPlan(floor, root, { data, names, t });
   const perspective = elt("figure", grid);
   elt("figcaption", perspective, t("3D-weergave"));
   if (image) {
@@ -419,6 +486,19 @@ export function renderTechnical(
       "Ontwerpmaten, geen zaaglijst of installatieadvies. Meet vóór bestelling en montage opnieuw na.",
     ),
   );
+  if (hasUpper) {
+    const sheet = elt("section", root);
+    sheet.className = "technical-upper-print";
+    elt("h3", sheet, t("Plattegrond met maten") + " · " + t(planNames.upper));
+    elt(
+      "p",
+      sheet,
+      t(
+        "Op het plan: kastbreedte × diepte in mm. Kies een kastnummer voor alle maten.",
+      ),
+    );
+    plan(sheet, data, names, t, "upper");
+  }
   const tabs = elt("nav", root);
   tabs.className = "technical-tabs";
   tabs.setAttribute("aria-label", t("Wand kiezen"));

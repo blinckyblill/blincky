@@ -132,3 +132,8 @@ countertop. Its illustrative default opening height is 840 mm to join the generi
 user-entered sizes are unchanged. Toggle off for a freestanding fridge. A covering manually
 placed worktop is not duplicated. Tall refrigerators do not get a worktop on top of the column.
 Actual product installation height, air circulation and clearances require manufacturer data.
+
+The overview top plan has separate lower/tall and upper overlays rather than stacked labels.
+When space permits, the top plan shows the cabinet's width × depth (mm). A cabinet number links
+to its full width, height and depth table entry. The PDF prints the lower plan with the 3D view
+and adds a separate dimensioned upper plan only when upper components exist.

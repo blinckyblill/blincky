@@ -743,6 +743,25 @@
         padding-block: 0.75rem;
         background: #f3f6f7;
       }
+      .technical-plan-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        margin-block: 0.6rem 0.15rem;
+      }
+      .technical-plan-tabs[hidden],
+      .technical-plan-layer[data-active="false"],
+      .technical-upper-print {
+        display: none;
+      }
+      .technical-plan-tabs button {
+        font-size: 0.86rem;
+        padding: 0.35em 0.6em;
+      }
+      .technical-plan-tabs button[aria-pressed="true"] {
+        color: #fff;
+        background: #213946;
+      }
       .technical-tabs button[aria-pressed="true"] {
         color: white;
         background: #213946;
@@ -823,6 +842,23 @@
         }
         body.print-technical .technical-grid figure {
           break-inside: avoid;
+        }
+        body.print-technical .technical-plan-tabs,
+        body.print-technical .technical-plan-layer[data-layer="upper"] {
+          display: none;
+        }
+        body.print-technical .technical-plan-layer[data-layer="floor"] {
+          display: block;
+        }
+        body.print-technical .technical-upper-print {
+          display: block;
+          break-before: page;
+          font-size: 9pt;
+        }
+        body.print-technical .technical-upper-print svg {
+          display: block;
+          width: 100%;
+          height: 153mm;
         }
         body.print-technical .technical-elevation[data-filled="false"] {
           display: none;

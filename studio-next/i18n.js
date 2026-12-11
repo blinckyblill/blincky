@@ -1,5 +1,11 @@
 (() => {
   const ro = {
+    "Bovenkasten": "Corpuri suspendate",
+      "Onderkasten en hoge kasten": "Corpuri de jos și coloane",
+      "Kastlaag kiezen": "Alege nivelul corpurilor",
+      "Op het plan: kastbreedte × diepte in mm. Kies een kastnummer voor alle maten.":
+        "Pe plan: lățime × adâncime (mm). Apasă pe numărul corpului pentru toate cotele.",
+
       "Onderbouw: blad en plint": "Frigider sub blat: blat și plintă",
       "Blad en plint bij koelkast aan.":
         "Blatul și plinta frigiderului sunt vizibile.",

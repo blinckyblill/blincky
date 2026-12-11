@@ -140,6 +140,7 @@ with sync_playwright() as p:
             component(2,"base15",-1.325,-1.8+.56/2),
             component(3,"draw60",.3,.4,size=[.65,.75,.58]),
             component(4,"fitFiller",-1.235,-1.8+.56/2,size=[.03,.72,.56],kick=120),
+            component(5,"wall60",-1.7,-1.8+.32/2),
         ]}
         page.locator("#loadFile").set_input_files({
             "name":"project-dims.json","mimeType":"application/json","buffer":json.dumps(sample).encode()
@@ -152,6 +153,34 @@ with sync_playwright() as p:
         assert page.locator("#technical-measure-4 td").all_text_contents()[2:]==["30","720","—","—"]
         assert "Adâncime totală (mm)" in page.locator("#technicalMeasurements").inner_text()
         assert "Piese la distanță de perete; vezi planul de sus: #3." in report.inner_text()
+        floor=report.locator('.technical-plan-layer[data-layer="floor"]')
+        upper=report.locator('.technical-plan-layer[data-layer="upper"]')
+        floor_button=report.locator('.technical-plan-tabs [data-layer="floor"]')
+        upper_button=report.locator('.technical-plan-tabs [data-layer="upper"]')
+        floor_button.click()
+        assert floor.is_visible() and upper.is_hidden()
+        assert floor.locator('svg [data-plan-dims="1"]').text_content()=="600×566"
+        assert floor.locator('svg [data-part-id="5"]').count()==0
+        assert "Corpuri suspendate" in upper_button.inner_text()
+        upper_button.click()
+        assert upper.is_visible() and floor.is_hidden()
+        assert upper.locator('svg [data-plan-dims="5"]').text_content()=="600×320"
+        assert upper.locator('svg [data-part-id="1"]').count()==0
+        page.locator("#language").select_option("nl")
+        assert upper.is_visible() and "Bovenkasten" in upper_button.inner_text()
+        assert report.locator(".technical-upper-print").is_hidden()
+        page.evaluate("document.body.classList.add('print-technical')")
+        page.emulate_media(media="print")
+        assert floor.is_visible() and upper.is_hidden()
+        assert report.locator(".technical-upper-print").is_visible()
+        assert report.locator('.technical-upper-print svg [data-part-id="5"]').count()==1
+        if not deny_gpu and os.getenv("TECHNICAL_LAYERS_PDF"):
+            page.pdf(path=os.getenv("TECHNICAL_LAYERS_PDF"),prefer_css_page_size=True,print_background=True)
+        page.emulate_media(media="screen")
+        page.evaluate("document.body.classList.remove('print-technical')")
+        upper.locator('svg [data-plan-dims="5"]').click()
+        assert page.evaluate("location.hash")=="#technical-measure-5"
+
         assert not errors,errors
         print("PASS:", "390px without WebGL (2D drawings)" if deny_gpu else "Chromium WebGL",
             "Save → dimensioned L, four wall tabs, real JPG / explicit fallback, print, reload and NL/RO")
