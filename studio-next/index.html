@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>BlinckyBill | Kitchen Studio Next (preview)</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #252722;
+        --muted: #6d7069;
+        --gold: #a47d39;
+        --line: #e4e0d8;
+        --paper: #fbfaf7;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          14px system-ui,
+          sans-serif;
+        color: var(--ink);
+        background: var(--paper);
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 15px 20px;
+        border-bottom: 1px solid var(--line);
+        gap: 10px;
+        background: white;
+      }
+      header strong {
+        font-size: 20px;
+        letter-spacing: -0.7px;
+      }
+      header strong span {
+        color: var(--gold);
+      }
+      small {
+        color: var(--muted);
+      }
+      main {
+        display: grid;
+        grid-template-columns: 280px minmax(0, 1fr) 250px;
+        min-height: calc(100dvh - 65px);
+      }
+      aside {
+        padding: 16px;
+        overflow: auto;
+        background: white;
+      }
+      aside:first-child {
+        border-right: 1px solid var(--line);
+      }
+      aside:last-child {
+        border-left: 1px solid var(--line);
+      }
+      h2 {
+        font-size: 16px;
+        margin: 0 0 12px;
+      }
+      h3 {
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin: 18px 0 8px;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      select,
+      input[type="number"] {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: white;
+        padding: 9px;
+        min-width: 0;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--gold);
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .primary {
+        background: #242823;
+        color: white;
+        border-color: #242823;
+      }
+      .catalog {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 7px;
+      }
+      .catalog button {
+        text-align: left;
+        min-height: 65px;
+      }
+      .catalog b {
+        display: block;
+        font-size: 12px;
+      }
+      .catalog small {
+        font-size: 11px;
+      }
+      .row {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin: 8px 0;
+      }
+      .row > * {
+        flex: 1;
+      }
+      .field {
+        display: grid;
+        gap: 5px;
+        margin: 10px 0;
+      }
+      .field select,
+      .field input {
+        width: 100%;
+      }
+      .stage {
+        position: relative;
+        min-height: 520px;
+        overflow: hidden;
+        background: #dedbd4;
+      }
+      .stage canvas {
+        cursor: grab;
+        position: absolute;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+      .overlay {
+        position: absolute;
+        top: 14px;
+        left: 14px;
+        right: 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        pointer-events: none;
+        gap: 6px;
+      }
+      .overlay > * {
+        pointer-events: auto;
+      }
+      .tag {
+        background: #fffef3e8;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px;
+        font-size: 12px;
+      }
+      .bottom {
+        position: absolute;
+        bottom: 15px;
+        left: 15px;
+        right: 15px;
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        pointer-events: none;
+      }
+      .bottom > * {
+        pointer-events: auto;
+      }
+      .swatches {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+      }
+      .swatch {
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        border: 2px solid white;
+        box-shadow: 0 0 0 1px #bcb9b0;
+      }
+      .swatch.active {
+        box-shadow: 0 0 0 2px var(--gold);
+      }
+      .item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 5px;
+        width: 100%;
+        margin: 5px 0;
+        text-align: left;
+      }
+      .item.active {
+        border-color: var(--gold);
+        background: #f8f2e7;
+      }
+      .notice {
+        font-size: 12px;
+        color: var(--muted);
+        line-height: 1.55;
+      }
+      .stats {
+        padding: 12px;
+        background: #f4f1eb;
+        border-radius: 8px;
+        margin: 14px 0;
+      }
+      .stats strong {
+        font-size: 22px;
+        display: block;
+      }
+      #status {
+        min-height: 35px;
+      }
+      #vrSlot button {
+        position: static !important;
+        display: inline-block !important;
+        width: auto !important;
+        opacity: 1 !important;
+        left: auto !important;
+        bottom: auto !important;
+        background: #222 !important;
+        color: white !important;
+        border-radius: 8px !important;
+        padding: 10px !important;
+        font: inherit !important;
+      }
+      #error {
+        position: absolute;
+        inset: 30px;
+        display: none;
+        background: white;
+        padding: 25px;
+        border-radius: 12px;
+        z-index: 5;
+      }
+      #loadFile {
+        display: none;
+      }
+      @media (max-width: 900px) {
+        main {
+          grid-template-columns: 230px 1fr;
+        }
+        aside:last-child {
+          grid-column: 1/-1;
+          border-top: 1px solid var(--line);
+        }
+        .stage {
+          height: 65dvh;
+          min-height: 380px;
+        }
+      }
+      @media (max-width: 600px) {
+        header {
+          padding: 10px;
+        }
+        header strong {
+          font-size: 17px;
+        }
+        main {
+          display: flex;
+          flex-direction: column;
+        }
+        .stage {
+          order: -1;
+          height: 52dvh;
+          min-height: 290px;
+        }
+        aside {
+          padding: 12px;
+        }
+        .catalog {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .overlay {
+          top: 8px;
+          left: 8px;
+          right: 8px;
+        }
+        .bottom {
+          bottom: 8px;
+          left: 8px;
+          right: 8px;
+        }
+      }
+      header .row {
+        justify-content: flex-end;
+        align-items: center;
+        margin: 0;
+      }
+      header #language {
+        flex: 0 1 auto;
+        max-width: 145px;
+      }
+      @media (max-width: 600px) {
+        header {
+          flex-wrap: wrap;
+        }
+        header .row {
+          width: 100%;
+          justify-content: space-between;
+        }
+        header .row > * {
+          flex: 1;
+        }
+        header #language {
+          max-width: none;
+          flex: 1.5;
+        }
+      }
+      @media (min-width: 901px) and (min-height: 420px) {
+        body {
+          height: 100dvh;
+          display: grid;
+          grid-template-rows: auto minmax(0, 1fr);
+          overflow: hidden;
+        }
+        main {
+          min-height: 0;
+          grid-template-rows: minmax(0, 1fr);
+        }
+        main > aside,
+        .stage {
+          min-height: 0;
+        }
+      }
+      #catalogFilter {
+        width: 100%;
+      }
+      #catalogInventory {
+        margin: 8px 0;
+      }
+      #catalogInventoryRows {
+        padding-left: 1.3rem;
+        max-height: 240px;
+        overflow: auto;
+      }
+      #catalogInventoryRows li {
+        margin-bottom: 0.35rem;
+      }
+      #catalogNotice {
+        margin: 0.4rem 0;
+      }
+      #sourceDetails {
+        padding: 0.6rem;
+        margin: 0.5rem 0;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+      #sourcePlinthLabel {
+        display: block;
+        margin-top: 0.35rem;
+      }
+      #sourcePlinthLabel[hidden] {
+        display: none;
+      }
+      #context {
+        position: absolute;
+        z-index: 4;
+        right: 10px;
+        top: 66px;
+        max-width: min(310px, calc(100% - 20px));
+        max-height: calc(100% - 120px);
+        overflow: auto;
+        background: #fff;
+        border: 1px solid #d5c9b6;
+        border-radius: 12px;
+        padding: 12px;
+        box-shadow: 0 6px 24px #0002;
+      }
+      #context[hidden] {
+        display: none;
+      }
+      #context .row {
+        margin: 5px 0;
+      }
+      #context button {
+        padding: 7px;
+      }
+      #ctxDelete {
+        color: #a22626;
+      }
+      #ctxHingeField[hidden],
+      #hingeField[hidden] {
+        display: none !important;
+      }
+      #xrDiag {
+        position: absolute;
+        z-index: 3;
+        top: 58px;
+        left: 10px;
+        right: 10px;
+        margin: 0;
+        padding: 9px 11px;
+        background: #fffef3f5;
+        border: 1px solid #a47d39;
+        border-radius: 8px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font-size: 12px;
+        pointer-events: none;
+      }
+      #vrSlot {
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+      #vrSlot button {
+        padding: 7px !important;
+        font-size: 12px !important;
+      }
+      .stage {
+        isolation: isolate;
+      }
+      #mountField[hidden] {
+        display: none !important;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <div>
+        <strong><span>Blincky</span>Bill</strong>
+        <small data-i18n="KEUKENS / STUDIO 3D">KEUKENS / STUDIO 3D</small>
+        <small> · Studio Next</small>
+      </div>
+      <div class="row">
+        <select id="language" aria-label="Taal / Limbă">
+          <option value="nl">🇳🇱 Nederlands</option>
+          <option value="ro">🇷🇴 Română</option></select
+        ><button id="demo" data-i18n="Voorbeeld">Voorbeeld</button
+        ><button id="save" class="primary" data-i18n="Opslaan">Opslaan</button>
+      </div>
+    </header>
+    <main>
+      <aside>
+        <h2 data-i18n="01 / Kasten toevoegen">01 / Kasten toevoegen</h2>
+        <label for="catalogFilter" data-i18n="Catalogus">Catalogus</label>
+        <select id="catalogFilter">
+          <option value="generic" data-i18n="Vrij ontwerp">Vrij ontwerp</option>
+          <option value="verified" data-i18n="Bruynzeel · geverifieerd">
+            Bruynzeel · geverifieerd
+          </option>
+          <option value="700">Bruynzeel 700</option>
+          <option value="780">Bruynzeel 780</option>
+        </select>
+        <p id="catalogNotice" class="notice"></p>
+        <div class="catalog" id="catalog"></div>
+        <details id="catalogInventory" class="notice" hidden>
+          <summary data-i18n="Inventaris en bronnen">
+            Inventaris en bronnen
+          </summary>
+          <ul id="catalogInventoryRows"></ul>
+        </details>
+        <h3 data-i18n="Ruimte">Ruimte</h3>
+        <div class="field">
+          <label for="roomW" data-i18n="Breedte (cm)">Breedte (cm)</label
+          ><input
+            id="roomW"
+            type="number"
+            min="200"
+            max="1000"
+            step="10"
+            value="480"
+          />
+        </div>
+        <div class="field">
+          <label for="roomD" data-i18n="Diepte (cm)">Diepte (cm)</label
+          ><input
+            id="roomD"
+            type="number"
+            min="200"
+            max="1000"
+            step="10"
+            value="360"
+          />
+        </div>
+        <button id="roomApply" data-i18n="Ruimte aanpassen">
+          Ruimte aanpassen
+        </button>
+        <h3 data-i18n="Project">Project</h3>
+        <button
+          id="copyLegacy"
+          type="button"
+          data-i18n="Kopieer lokaal v07-project"
+        >
+          Kopieer lokaal v07-project
+        </button>
+        <div class="row">
+          <button id="export" data-i18n="JSON export">JSON export</button
+          ><button id="import" data-i18n="Import">Import</button>
+        </div>
+        <input
+          id="loadFile"
+          type="file"
+          accept=".json,application/json"
+        /><button id="clear" data-i18n="Alles wissen">Alles wissen</button>
+        <p
+          class="notice"
+          data-i18n="Conceptontwerp. Maten en technische aansluitingen altijd controleren voor productie."
+        >
+          Conceptontwerp. Maten en technische aansluitingen altijd controleren
+          voor productie.
+        </p>
+      </aside>
+      <section class="stage" id="stage">
+        <div
+          id="error"
+          data-i18n="De 3D-weergave kon niet starten. Controleer internet, WebGL en gebruik een moderne browser."
+        >
+          De 3D-weergave kon niet starten. Controleer internet, WebGL en gebruik
+          een moderne browser.
+        </div>
+        <div class="overlay">
+          <span class="tag" id="viewLabel" data-i18n="3D · perspectief"
+            >3D · perspectief</span
+          >
+          <div id="vrSlot"></div>
+        </div>
+        <div id="xrDiag" role="status" aria-live="polite"></div>
+        <div id="context" hidden>
+          <div class="row">
+            <b data-i18n="Kastopties">Kastopties</b
+            ><button id="ctxClose" data-i18n="Sluiten">Sluiten</button>
+          </div>
+          <div id="ctxName" class="notice"></div>
+          <div class="field" id="mountField" hidden>
+            <label data-i18n="Montagehoogte (cm)">Montagehoogte (cm)</label
+            ><input
+              id="mountValue"
+              type="number"
+              step="1"
+              min="0"
+              max="300"
+            /><button id="alignUpper" data-i18n="Uitlijnen boven onderkast">
+              Uitlijnen boven onderkast
+            </button>
+          </div>
+          <div class="field">
+            <label data-i18n="Breedte (cm)">Breedte (cm)</label
+            ><input id="ctxSize0" type="number" step="0.1" /><label
+              data-i18n="Hoogte (cm)"
+              >Hoogte (cm)</label
+            ><input id="ctxSize1" type="number" step="0.1" /><label
+              data-i18n="Diepte (cm)"
+              >Diepte (cm)</label
+            ><input id="ctxSize2" type="number" step="0.1" /><button
+              id="ctxSizeApply"
+              data-i18n="Maten"
+            >
+              Maten
+            </button>
+          </div>
+          <p
+            class="notice"
+            data-i18n="Klik en sleep een kast om te verplaatsen."
+          >
+            Klik en sleep een kast om te verplaatsen.
+          </p>
+          <div class="row">
+            <button id="ctxLeft">←</button><button id="ctxBack">↑</button
+            ><button id="ctxForward">↓</button><button id="ctxRight">→</button>
+          </div>
+          <div class="row">
+            <button id="ctxRotate" data-i18n="Roteer">Roteer</button
+            ><button id="ctxCopy" data-i18n="Kopieer">Kopieer</button>
+          </div>
+          <div class="field">
+            <label data-i18n="Kleur">Kleur</label
+            ><input id="ctxColor" type="color" />
+          </div>
+          <div class="field">
+            <label data-i18n="Handgreep">Handgreep</label
+            ><select id="ctxHandle"></select>
+          </div>
+          <div class="field">
+            <label data-i18n="Werkblad">Werkblad</label
+            ><select id="ctxTop"></select>
+          </div>
+          <div class="field" id="ctxHingeField">
+            <label for="ctxHinge" data-i18n="Scharnierzijde (vooraanzicht)"
+              >Scharnierzijde (vooraanzicht)</label
+            ><select id="ctxHinge">
+              <option value="left" data-i18n="Links">Links</option>
+              <option value="right" data-i18n="Rechts">Rechts</option>
+            </select>
+          </div>
+          <button id="ctxDelete" data-i18n="Wissen">Wissen</button>
+        </div>
+        <div class="bottom">
+          <button id="persp">3D</button
+          ><button id="top" data-i18n="Bovenaanzicht">Bovenaanzicht</button
+          ><button id="front" data-i18n="Vooraanzicht">Vooraanzicht</button
+          ><button id="resetView" data-i18n="Reset camera">Reset camera</button
+          ><button id="shot" data-i18n="Foto">Foto</button>
+        </div>
+      </section>
+      <aside>
+        <h2 data-i18n="02 / Afwerking">02 / Afwerking</h2>
+        <div class="row">
+          <button id="all" class="primary" data-i18n="Alle kasten">
+            Alle kasten</button
+          ><button id="one" data-i18n="Geselecteerd">Geselecteerd</button>
+        </div>
+        <h3 data-i18n="Frontkleur">Frontkleur</h3>
+        <div class="swatches" id="colors"></div>
+        <div class="field">
+          <label for="custom" data-i18n="Eigen kleur">Eigen kleur</label
+          ><input id="custom" type="color" value="#d5c9b6" />
+        </div>
+        <div class="field">
+          <label for="worktop" data-i18n="Werkblad">Werkblad</label
+          ><select id="worktop">
+            <option value="oak" data-i18n="Eiken">Eiken</option>
+            <option value="black" data-i18n="Zwart">Zwart</option>
+            <option value="marble" data-i18n="Wit / marmer-look">
+              Wit / marmer-look
+            </option>
+            <option value="concrete" data-i18n="Beton-look">Beton-look</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="handle" data-i18n="Handgreep">Handgreep</label
+          ><select id="handle">
+            <option value="black" data-i18n="Zwarte stang">Zwarte stang</option>
+            <option value="gold" data-i18n="Messing">Messing</option>
+            <option value="steel" data-i18n="RVS">RVS</option>
+            <option value="knob" data-i18n="Knop">Knop</option>
+            <option value="none" data-i18n="Greeploos (visueel)">
+              Greeploos (visueel)
+            </option>
+          </select>
+        </div>
+        <h3 data-i18n="Geselecteerde kast">Geselecteerde kast</h3>
+        <div id="selection" class="notice" data-i18n="Klik op een kast.">
+          Klik op een kast.
+        </div>
+        <div id="sourceDetails" class="notice" hidden>
+          <a
+            id="sourceProduct"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-i18n="Productbron"
+            >Productbron</a
+          >
+          <div id="sourceMeasures"></div>
+          <label id="sourcePlinthLabel" for="sourcePlinth">
+            <span data-i18n="Plinthoogte">Plinthoogte</span>
+            <select id="sourcePlinth"></select>
+          </label>
+        </div>
+        <div class="field" id="hingeField" hidden>
+          <label for="hinge" data-i18n="Scharnierzijde (vooraanzicht)"
+            >Scharnierzijde (vooraanzicht)</label
+          ><select id="hinge">
+            <option value="left" data-i18n="Links">Links</option>
+            <option value="right" data-i18n="Rechts">Rechts</option>
+          </select>
+        </div>
+        <div class="row">
+          <button id="left">← 5 cm</button><button id="right">5 cm →</button>
+        </div>
+        <div class="row">
+          <button id="back">↑ 5 cm</button><button id="forward">↓ 5 cm</button>
+        </div>
+        <div class="row">
+          <button id="rotate" data-i18n="Draaien 90°">Draaien 90°</button
+          ><button id="duplicate" data-i18n="Kopie">Kopie</button>
+        </div>
+        <button id="remove" data-i18n="Verwijderen">Verwijderen</button
+        ><button id="undoDelete" data-i18n="Ongedaan maken">
+          Ongedaan maken
+        </button>
+        <h3 data-i18n="Onderdelen">Onderdelen</h3>
+        <div id="list"></div>
+        <div class="stats">
+          <strong id="count" data-i18n="0 kasten">0 kasten</strong
+          ><small data-i18n="Voorlopige stuklijst">Voorlopige stuklijst</small>
+        </div>
+        <div
+          id="status"
+          role="status"
+          class="notice"
+          data-i18n="Klaar om te ontwerpen."
+        >
+          Klaar om te ontwerpen.
+        </div>
+      </aside>
+    </main>
+    <script src="./i18n.js"></script>
+    <script type="module" src="./studio.js"></script>
+    <script src="./startup.js"></script>
+  </body>
+</html>

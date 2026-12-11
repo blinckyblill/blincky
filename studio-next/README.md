@@ -1,0 +1,32 @@
+# BlinckyBill Kitchen Studio Next
+
+**Etapa 1: previzualizare de dezvoltare, nu desen de fabricație.** Cod de verificat pe ramură separată. Versiunile `studio/`, `studio-beta/`, `studio-v07/` și site-ul comercial nu fac parte din modificare. Nu rula GitHub Pages de pe ramura de dezvoltare. Testează XR pe o adresă HTTPS izolată înainte de orice publicare.
+
+## Ce s-a schimbat
+
+- Cod separat pe editor, traduceri, geometrie, generare de suprafețe, catalog și AR. Interfața rămâne NL/RO; fereastra 3D nu mai crește odată cu lista de corpuri.
+- Cele 142 de tipuri generice v07 rămân independente de catalogul verificat. [Inventarul și sursele](CATALOG.md): 23 fișe Bruynzeel (11 modele schematice plasabile) și 5 referințe ETNA, inclusiv sisteme de bază 700/780 cu opțiunile documentate de soclu. Adâncimea corpului, adâncimea totală și nișa nu sunt interschimbabile. Detalii necunoscute nu sunt deduse.
+- Coliziuni după amprentă și suprapunere verticală, alinierea spatelui corpului în patru orientări, validarea încadrării în cameră. Blatul/soclul se generează continuu pentru zone compatibile, fără a umple un gol real. Decupajele generice de chiuvetă și plită nu sunt șabloane CNC; grosimea și retragerile automate sunt valori de previzualizare, nu specificații Bruynzeel.
+- Proiectul Next are o cheie locală separată. Butonul de copiere citește proiectul local v07 doar pe aceeași origine, fără a-l suprascrie. Importul/exportul JSON rămâne disponibil; nu importa un fișier cu tipuri noi într-un editor vechi.
+- AR experimental: detectarea planurilor, solicitare Space Setup când browserul o permite, estimare din podea dreptunghiulară și patru pereți compatibili. Dimensiunile nu se aplică fără alegere explicită. Pentru amplasare, privește marcajul de pe podea; ancorarea de sesiune și cea persistentă depind de browser, dispozitiv și permisiuni. O singură poziție persistentă salvată pe dispozitiv pentru proiectul local; nu e inclusă în JSON. Calibrarea și dimensiunile manuale rămân disponibile. Fără detectarea deschiderilor sau afirmații de precizie de măsurare.
+
+## Verificare
+
+- `node --test studio-next/tests/*.test.mjs`: geometrie, catalog și WebXR cu date simulate. Node.js modern (versiunea 22+ recomandată).
+- `python3 studio-next/tests/browser_smoke.py`: Python Playwright și Chromium (`python -m playwright install chromium`). Opțional: `BROWSER_BINARY` către o instalare Chromium și `THREE_NPM_PACKAGE` către pachetul oficial Three.js 0.180.0 dezarhivat pentru test fără CDN. Testele folosesc HTTP local; nu încearcă sesiuni imersive reale.
+- Pentru test manual pe calculator: `python3 -m http.server 8000`, apoi `http://localhost:8000/studio-next/`.
+- **Quest 3 este o poartă de lansare, nu un test efectuat:** HTTPS, Browser Meta și versiunea lui; start/ieșire VR; controlerul stâng/drept; AR cu permisiuni acceptate/refuzate; scanare în cameră completă și incompletă; compară 2 dimensiuni cu ruleta; aliniază cu pereții; recentrează, ieși/reintră și verifică ancora recuperată. Fără test fizic nu se garantează stabilitate sau precizie.
+
+## Referințe și licențe
+
+- Runtime existent și păstrat: [Three.js r180](https://github.com/mrdoob/three.js/tree/r180) (Three și OrbitControls, 0.180.0, [MIT](https://github.com/mrdoob/three.js/blob/r180/LICENSE), notificare în [THREE-LICENSE.txt](THREE-LICENSE.txt)). Browserul încarcă importurile fixate din jsDelivr; nu sunt adăugate SDK-uri sau modele terțe. Playwright este doar un instrument de test, nu o dependență a site-ului.
+- Benchmark de produs: [Cyncly Design Flex](https://www.cyncly.com/en-NL/products/design-flex/capabilities) pentru selecție bazată pe catalog și rapoarte; [Cabinet Vision](https://hexagon.com/products/cabinet-vision) pentru piese și fabricație; [IKEA Kreativ](https://www.ikea.com/us/en/customer-service/knowledge/articles/e86d70g6-3673-4306-b373-20f7cg7fd5ed.html) pentru diferența între scanare și planificarea de bucătării.
+- Referințe open-source, fără cod copiat: [Blueprint3D (MIT)](https://github.com/furnishup/blueprint3d/blob/master/LICENSE.txt), [React Planner (MIT)](https://github.com/cvdlab/react-planner/blob/master/LICENSE), [Sweet Home 3D (GPL-2.0 sau ulterior)](https://www.sweethome3d.com/license/). Folosite pentru compararea fluxurilor, nu pentru integrare.
+- XR: [Meta Browser Mixed Reality](https://developers.meta.com/vr/documentation/web/webxr-mixed-reality/), [Plane Detection](https://immersive-web.github.io/plane-detection/), [Hit Test](https://immersive-web.github.io/hit-test/), [Anchors](https://immersive-web.github.io/anchors/).
+- Nicio imagine, descriere de produs, diagramă tehnică sau fișier CAD Bruynzeel reutilizat. Repo public nu înseamnă licență open-source pentru codul BlinckyBill; nu s-a adăugat o licență pentru codul propriu.
+
+## Următoarele porți de lucru
+
+1. Fișe verificate și modele dedicate pentru coloane, nișe, aparate, accesorii și colțuri, cu spații de instalare separate; nu completa valori necunoscute. Un catalog complet de fabrică depinde de acces la date și de drepturile de utilizare.
+2. Goluri de ușă/geam, contur de cameră neregulat, treceri și mișcarea ușilor, îmbinări/decupaje parametrice și listă de piese verificabilă.
+3. Preview HTTPS separat, test Quest 3, remedierea problemelor reale, apoi plan de lansare cu revenire la versiunea stabilă.
