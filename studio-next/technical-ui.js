@@ -1,3 +1,5 @@
+import { dimensionText } from "./cabinet-measures.js";
+
 const SVG = "http://www.w3.org/2000/svg";
 const INK = "#213946",
   LINE = "#607780",
@@ -281,13 +283,33 @@ function elevation(parent, wall, t) {
         rule(g, hx, y + h * 0.68, hx, y + h * 0.84, INK, { "stroke-width": 2 });
       }
     }
-    if (w > 30 && h > 19)
-      word(g, x + w / 2, y + h / 2 + 5, "#" + p.id, {
+    if (w > 30 && h > 19) {
+      const centre = x + w / 2;
+      const dimensions = dimensionText(p.measures, "×");
+      const showSize =
+        dimensions && w >= dimensions.length * 6.15 + 9 && h >= 51;
+      const marker = svgElt("a", g, {
+        href: "#technical-measure-" + p.id,
+        "aria-label":
+          "#" + p.id + (dimensions ? " · " + dimensions + " mm" : ""),
+        class: "technical-part-link",
+      });
+      word(marker, centre, y + h / 2 + (showSize ? -2 : 5), "#" + p.id, {
         stroke: "#fbfcfc",
         "stroke-width": 3,
         "paint-order": "stroke",
         "font-size": 14,
       });
+      if (showSize)
+        word(marker, centre, y + h / 2 + 15, dimensions, {
+          stroke: "#fbfcfc",
+          "stroke-width": 3,
+          "paint-order": "stroke",
+          "font-size": 12.5,
+          "font-weight": 650,
+          "data-part-dims": p.id,
+        });
+    }
   }
   for (const p of wall.surfaces)
     block(
@@ -317,7 +339,7 @@ function elevation(parent, wall, t) {
   return ordered;
 }
 
-function table(section, t, headers, rows) {
+function table(section, t, headers, rows, rowId = null) {
   const scroll = elt("div", section);
   scroll.className = "technical-table-wrap";
   const tb = elt("table", scroll);
@@ -326,6 +348,7 @@ function table(section, t, headers, rows) {
   const body = elt("tbody", tb);
   for (const row of rows) {
     const tr = elt("tr", body);
+    if (rowId) tr.id = rowId(row);
     for (const value of row) elt("td", tr, value);
   }
 }
@@ -423,9 +446,18 @@ export function renderTechnical(
     views.set(w.wall, section);
     elt("h3", section, t("Wandaanzicht met maten") + " · " + t(names[w.wall]));
     const cabinetRows = elevation(section, w, t);
+    if (cabinetRows.length)
+      elt(
+        "p",
+        section,
+        t(
+          "Kastlabels: breedte × hoogte × diepte in mm. Smalle delen staan in de maattabel.",
+        ),
+      );
     const rows = cabinetRows.map((p) => [
       "#" + p.id,
       label(p.type),
+      dimensionText(p.measures),
       safe(p.from),
       safe(p.to - p.from),
       safe(p.top - p.bottom),
@@ -436,6 +468,7 @@ export function renderTechnical(
       rows.push([
         "",
         fName(p.kind, t),
+        "—",
         safe(p.from),
         safe(p.to - p.from),
         safe(p.top - p.bottom),
@@ -446,6 +479,7 @@ export function renderTechnical(
       rows.push([
         "G" + o.id,
         t(o.type === "door" ? "Deur" : "Raam"),
+        "—",
         safe(o.from),
         safe(o.to - o.from),
         safe(o.top - o.bottom),
@@ -459,6 +493,7 @@ export function renderTechnical(
         [
           "Pos.",
           "Onderdeel",
+          "B × H × D (mm)",
           "Van (mm)",
           "Breedte (mm)",
           "Hoogte (mm)",
@@ -469,5 +504,52 @@ export function renderTechnical(
       );
     else elt("p", section, t("Geen onderdelen tegen deze wand."));
   }
+  const measures = elt("section", root);
+  measures.id = "technicalMeasurements";
+  measures.className = "technical-measurements";
+  measures.tabIndex = -1;
+  elt("h3", measures, t("Kastmaten"));
+  elt(
+    "p",
+    measures,
+    t(
+      "Afmetingen van het onderdeel zelf, niet de hoogte vanaf de vloer. — = geen stukmaat bekend.",
+    ),
+  );
+  if (data.plan.length) {
+    const haveTotal = data.plan.some(
+      (p) =>
+        p.measures?.overallDepth !== null &&
+        p.measures?.overallDepth !== undefined,
+    );
+    let columns = [
+      "Pos.",
+      "Onderdeel",
+      "Breedte (mm)",
+      "Hoogte (mm)",
+      "Diepte (mm)",
+    ];
+    if (haveTotal) columns.push("Totale diepte (mm)");
+    const rows = [...data.plan]
+      .sort((a, b) => a.id - b.id)
+      .map((p) => {
+        let row = [
+          "#" + p.id,
+          label(p.type),
+          p.measures?.w ?? "—",
+          p.measures?.h ?? "—",
+          p.measures?.d ?? "—",
+        ];
+        if (haveTotal) row.push(p.measures?.overallDepth ?? "—");
+        return row;
+      });
+    table(
+      measures,
+      t,
+      columns,
+      rows,
+      (row) => "technical-measure-" + row[0].slice(1),
+    );
+  } else elt("p", measures, t("Nog geen onderdelen in het ontwerp."));
   activate(active);
 }

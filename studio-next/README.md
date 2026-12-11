@@ -120,3 +120,9 @@ The same project is framed with a separate 3D camera; JPG import/export of proje
 Use **Print or save as PDF** for the plan, rendered image, and nonempty walls; **Download 3D image**
 saves the JPG separately. A device without WebGL still gets the same vector drawings, without a false 3D screenshot.
 Acceptance: `python3 studio-next/tests/browser_technical.py` (see Playwright setup above).
+
+The technical views annotate cabinet IDs with width × height × depth (mm) when space permits;
+the wall table includes the same dimensions, and **Kastmaten** lists every part once, including
+an island or a corner appearing on multiple walls. The field height is the configured cabinet height,
+not the elevation above the floor. If a verified overall depth differs from the carcass it is separate.
+Filler geometry does not imply a known board thickness or cut depth. The dimensions table is in the PDF.

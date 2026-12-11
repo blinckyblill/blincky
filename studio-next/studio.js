@@ -1,4 +1,5 @@
 import * as T from "three";
+import { cabinetMeasures } from "./cabinet-measures.js";
 import { technicalData } from "./technical-geometry.js";
 import { renderTechnical } from "./technical-ui.js";
 import { projectImage } from "./project-image.js";
@@ -4328,6 +4329,10 @@ function projectDrawing() {
       depth,
       bottom,
       height: h - applianceKick,
+      measures: cabinetMeasures([width, h, depth], {
+        kind,
+        overallDepthMm: itemRecord(a)?.overallDepthMm,
+      }),
       footprints: footprints(a),
       attachDepth: clearanceDimensions(a)[2],
       handle: a.handle,
@@ -4427,6 +4432,12 @@ function closeTechnical(scroll = true) {
 function wireTechnical() {
   $("technicalOpen").onclick = () => openTechnical(false);
   $("technicalClose").onclick = () => closeTechnical();
+  $("technicalDimensions").onclick = () => {
+    const target = $("technicalMeasurements");
+    if (!target) return;
+    target.scrollIntoView({ block: "start" });
+    target.focus({ preventScroll: true });
+  };
   $("technicalPrint").onclick = () => {
     if (!currentTechnical) return;
     document.body.classList.add("print-technical");

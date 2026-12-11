@@ -754,18 +754,39 @@
         overflow-x: auto;
         max-width: 100%;
       }
+      .technical-elevation p {
+        font-size: 0.88rem;
+      }
+      .technical-measurements {
+        border-top: 1px solid #cad7d9;
+        padding: clamp(1rem, 3vw, 2rem);
+        scroll-margin-top: 1rem;
+      }
+      .technical-measurements tr {
+        scroll-margin-block: 4rem;
+      }
+      .technical-measurements tr:target {
+        background: #dceff0;
+      }
+      .technical-part-link:focus-visible {
+        outline: 2px solid #0a6d75;
+      }
+      .technical-measurements table,
       .technical-elevation table {
         width: 100%;
         border-collapse: collapse;
         font-size: 0.88rem;
         font-variant-numeric: tabular-nums;
       }
+      .technical-measurements th,
+      .technical-measurements td,
       .technical-elevation th,
       .technical-elevation td {
         border-bottom: 1px solid #c7d7da;
         padding: 0.35em 0.46em;
         text-align: left;
       }
+      .technical-measurements th,
       .technical-elevation th {
         background: #edf2f2;
       }
@@ -815,9 +836,20 @@
           width: 100%;
           height: 110mm;
         }
+        body.print-technical .technical-measurements {
+          padding: 0;
+          border-top: 0;
+          break-before: page;
+          font-size: 9pt;
+        }
+        body.print-technical .technical-measurements .technical-table-wrap {
+          overflow: visible;
+        }
+        body.print-technical .technical-measurements table,
         body.print-technical .technical-elevation table {
           font-size: 8pt;
         }
+        body.print-technical .technical-measurements tr,
         body.print-technical .technical-elevation tr {
           break-inside: avoid;
         }
@@ -1587,6 +1619,9 @@
           data-i18n="3D-afbeelding downloaden"
         >
           3D-afbeelding downloaden
+        </button>
+        <button id="technicalDimensions" type="button" data-i18n="Kastmaten">
+          Kastmaten
         </button>
         <button
           id="technicalClose"

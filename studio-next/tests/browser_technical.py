@@ -86,6 +86,13 @@ with sync_playwright() as p:
         front=report.locator('.technical-elevation[data-wall="front"]')
         assert back.locator('svg [data-part-id="1"]').count()==1
         assert right.locator('svg [data-part-id="1"]').count()==1
+        assert back.locator('svg [data-part-dims="1"]').text_content()=="900×720×900"
+        assert right.locator('svg [data-part-dims="1"]').text_content()=="900×720×900"
+        assert "900 × 720 × 900" in back.inner_text()
+        assert page.locator("#technicalMeasurements tbody tr").count()==8
+        assert page.locator("#technical-measure-1").count()==1
+        page.locator("#technicalDimensions").click()
+        assert page.locator("#technicalMeasurements").evaluate("(e)=>document.activeElement===e")
         assert back.locator('svg [data-surface-kind="worktop"]').count()>=1
         assert right.locator('svg [data-surface-kind="plinth"]').count()>=1
         assert "4000 mm" in back.locator("svg").text_content()
@@ -123,6 +130,28 @@ with sync_playwright() as p:
         page.locator("#language").select_option("nl")
         assert "Technische tekening" in report.inner_text()
         assert "Plattegrond met maten" in report.inner_text()
+        assert "Kastmaten" in page.locator("#technicalMeasurements").inner_text()
+        # Real catalog carcass vs overall depth; narrow wall body and movable island in roster.
+        page.locator("#language").select_option("ro")
+        def component(id, type, x, z, **extra):
+            return dict(id=id,type=type,x=x,z=z,r=0,color="#e1dfd0",top="oak",handle="black",hinge="left")|extra
+        sample={"version":1,"w":4,"d":3.6,"height":2.6,"items":[
+            component(1,"bz780-oven-base-600",-1.7,-1.8+.588/2),
+            component(2,"base15",-1.325,-1.8+.56/2),
+            component(3,"draw60",.3,.4,size=[.65,.75,.58]),
+            component(4,"fitFiller",-1.235,-1.8+.56/2,size=[.03,.72,.56],kick=120),
+        ]}
+        page.locator("#loadFile").set_input_files({
+            "name":"project-dims.json","mimeType":"application/json","buffer":json.dumps(sample).encode()
+        })
+        page.wait_for_function("document.querySelector('#status').textContent.includes('Proiect încărcat.')")
+        page.locator("#save").click()
+        assert page.locator("#technical-measure-1 td").all_text_contents()[2:]==["600","780","566","588"]
+        assert page.locator("#technical-measure-2 td").all_text_contents()[2:]==["150","720","560","—"]
+        assert page.locator("#technical-measure-3 td").all_text_contents()[2:]==["650","750","580","—"]
+        assert page.locator("#technical-measure-4 td").all_text_contents()[2:]==["30","720","—","—"]
+        assert "Adâncime totală (mm)" in page.locator("#technicalMeasurements").inner_text()
+        assert "Piese la distanță de perete; vezi planul de sus: #3." in report.inner_text()
         assert not errors,errors
         print("PASS:", "390px without WebGL (2D drawings)" if deny_gpu else "Chromium WebGL",
             "Save → dimensioned L, four wall tabs, real JPG / explicit fallback, print, reload and NL/RO")

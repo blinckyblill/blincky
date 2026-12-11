@@ -1,5 +1,14 @@
 (() => {
   const ro = {
+      Kastmaten: "Cotele corpurilor",
+      "Kastlabels: breedte × hoogte × diepte in mm. Smalle delen staan in de maattabel.":
+        "Pe desen: lățime × înălțime × adâncime (mm). Piesele înguste au cotele complete în tabel.",
+      "B × H × D (mm)": "L × Î × A (mm)",
+      "Afmetingen van het onderdeel zelf, niet de hoogte vanaf de vloer. — = geen stukmaat bekend.":
+        "Dimensiunile piesei, nu cotele de montaj de la podea. — = cotă neprecizată.",
+      "Totale diepte (mm)": "Adâncime totală (mm)",
+      "Nog geen onderdelen in het ontwerp.": "Proiectul nu are încă piese.",
+
       "Kamerhoogte (cm)": "Înălțimea camerei (cm)",
       "Kies een kamerhoogte van 180–450 cm.":
         "Introdu o înălțime a camerei între 180 și 450 cm.",
