@@ -1,4 +1,11 @@
 import * as T from "three";
+import {
+  nicheSlots,
+  nicheModels,
+  compareNiche,
+  validNichePlan,
+  nichePreviewParts,
+} from "./niches.js";
 import { starterCandidates } from "./layouts.js";
 import {
   atRoomCoordinates,
@@ -52,8 +59,22 @@ const itemRecord = (a) => a && bruynzeelById[a.type];
 const catalogLabel = (id, fallback = catalog[id]?.[0]) =>
   bruynzeelById[id]?.labels[document.documentElement.lang] ?? t(fallback);
 function plinthOptions(a) {
-  return bruynzeelLayouts[itemRecord(a)?.system]?.plinthOptionsMm ?? null;
+  const rec = itemRecord(a);
+  const family =
+    rec?.system ?? (rec?.kind === "nicheTower" ? rec.details.assortment : null);
+  return bruynzeelLayouts[family]?.plinthOptionsMm ?? null;
 }
+function assortment(rec) {
+  return rec?.system ?? rec?.details?.assortment ?? null;
+}
+function clearanceDimensions(a) {
+  const dims = dimensions(a),
+    rec = itemRecord(a);
+  return rec?.kind?.startsWith("niche") && rec.overallDepthMm
+    ? [dims[0], dims[1], Math.max(dims[2], rec.overallDepthMm / 1000)]
+    : dims;
+}
+
 function plinthHeight(a) {
   const options = plinthOptions(a);
   return options ? (a.plinth ?? options[0]) / 1000 : 0.12;
@@ -879,6 +900,10 @@ function cabinet(a) {
     box(g, w, h, d, 0, h / 2, 0, a.color);
     return g;
   }
+  if (kind === "nicheBase" || kind === "nicheTower") {
+    drawNicheCabinet(g, a, [w, h, d], kind);
+    return g;
+  }
   if (kind === "worktop") {
     const hole = fixtureCutout(a, [w, h, d], kind);
     if (hole) {
@@ -1306,6 +1331,77 @@ function cabinet(a) {
   addFixtureMeshes(g, a, [w, h, d], kind, h + WORKTOP_THICKNESS);
   return g;
 }
+function drawNicheCabinet(g, a, [w, h, d], kind) {
+  const extraDepth = clearanceDimensions(a)[2] - d;
+  const rec = itemRecord(a);
+  const apertures = nichePreviewParts(a, rec);
+  // A center-aligned schematic: vertical positions and niche sizes come from the project.
+  // The manufacturer's exact shelf/bracket configuration is not modeled here.
+  const front = (d + extraDepth) / 2;
+  const outer = [{ x0: -w * 500, x1: w * 500, z0: 0, z1: h * 1000 }];
+  const holes = apertures.map((k) => ({
+    x0: -k.width / 2,
+    x1: k.width / 2,
+    z0: k.bottom,
+    z1: k.bottom + k.height,
+  }));
+  for (const tile of tiles(outer, holes)) {
+    const width = (tile.x1 - tile.x0) / 1000,
+      height = (tile.z1 - tile.z0) / 1000;
+    const x = (tile.x0 + tile.x1) / 2000,
+      y = (tile.z0 + tile.z1) / 2000;
+    box(g, width, height, d, x, y, -extraDepth / 2, "#d8d1c5");
+    box(
+      g,
+      width,
+      height,
+      Math.max(extraDepth, 0.006),
+      x,
+      y,
+      front - Math.max(extraDepth, 0.006) / 2,
+      a.color,
+    );
+  }
+  for (const k of apertures) {
+    const inset = Math.min(0.01, k.depth / 2000),
+      w = k.width / 1000,
+      y = (k.bottom + k.height / 2) / 1000;
+    box(
+      g,
+      w,
+      k.height / 1000,
+      inset,
+      0,
+      y,
+      front - k.depth / 1000 + inset / 2,
+      "#454543",
+    );
+    box(
+      g,
+      w,
+      0.006,
+      k.depth / 1000,
+      0,
+      k.bottom / 1000 + 0.003,
+      front - k.depth / 2000,
+      "#77736d",
+    );
+  }
+  if (kind === "nicheTower") {
+    const plinth = plinthHeight(a);
+    if (plinth > 0)
+      box(
+        g,
+        w - 0.012,
+        plinth,
+        Math.max(0.05, d - 0.08),
+        0,
+        -plinth / 2,
+        -0.035,
+        "#353733",
+      );
+  }
+}
 function addFixtureMeshes(g, a, dims, kind, top) {
   for (const p of fixtureParts(a, dims, kind))
     box(g, p.w, p.h, p.d, p.x, top + p.y, p.z, p.color, p.metal ?? 0);
@@ -1352,7 +1448,7 @@ function rebuild() {
   drawXR();
 }
 function extent(a) {
-  return rotatedExtent(a, dimensions(a));
+  return rotatedExtent(a, clearanceDimensions(a));
 }
 function clamp(a) {
   const [w, d] = extent(a);
@@ -1362,7 +1458,12 @@ function clamp(a) {
   return inside(a);
 }
 function footprints(a) {
-  return itemFootprints(a, dimensions(a), catalog[a.type][4], cornerLeg(a));
+  return itemFootprints(
+    a,
+    clearanceDimensions(a),
+    catalog[a.type][4],
+    cornerLeg(a),
+  );
 }
 function verticalRange(a) {
   const k = catalog[a.type][4],
@@ -1373,7 +1474,9 @@ function verticalRange(a) {
     0,
     plinthHeight(a) +
       h +
-      (k === "tall" || k === "filler" ? 0 : WORKTOP_THICKNESS),
+      (k === "tall" || k === "nicheTower" || k === "filler"
+        ? 0
+        : WORKTOP_THICKNESS),
   ];
 }
 function sameLevel(a, b) {
@@ -1585,6 +1688,7 @@ function updateUI() {
   $("hinge").value = hingeSide(a);
   renderCatalogDetails(a);
   renderPositionTools(a);
+  renderNicheTools(a);
   renderExtraParts();
   renderFixtureControls(a);
   renderOpeningList();
@@ -1960,6 +2064,7 @@ function validate(s) {
     if (a.plinth !== undefined && !plinthOptions(a)?.includes(a.plinth))
       throw Error("Ongeldige plinthoogte.");
 
+    if (!validNichePlan(a, itemRecord(a))) throw Error("Ongeldige nismaten.");
     if (!validFixtures(a, dimensions(a), catalog[a.type][4]))
       throw Error("Het element past niet op deze maat.");
     ids.add(a.id);
@@ -2829,7 +2934,8 @@ function category(k, id = "") {
     id.startsWith("tower")
   )
     return 3;
-  if (k === "tall") return 2;
+  if (k === "tall" || k === "nicheTower") return 2;
+  if (k === "nicheBase") return 3;
   if (k.startsWith("wall")) return 1;
   return 0;
 }
@@ -3203,7 +3309,7 @@ function renderCatalog() {
     if (
       filter === "generic"
         ? rec
-        : !rec || (filter !== "verified" && String(rec.system) !== filter)
+        : !rec || (filter !== "verified" && String(assortment(rec)) !== filter)
     )
       continue;
     const b = document.createElement("button"),
@@ -3237,7 +3343,7 @@ function renderCatalogInventory() {
     return;
   }
   const visible = bruynzeelRecords.filter(
-    (rec) => filter === "verified" || String(rec.system) === filter,
+    (rec) => filter === "verified" || String(assortment(rec)) === filter,
   );
   if (filter === "verified") visible.push(...bruynzeelReferenceAppliances);
   $("catalogInventory").hidden = !visible.length;
@@ -3508,7 +3614,125 @@ function applyStarter() {
   view("top");
   msg("Startontwerp toegevoegd. Alle onderdelen blijven bewerkbaar.");
 }
+const nicheKey = { oven: "Ovennis", fridge: "Koelkastnis", combi: "Combinis" };
+const dimensionKey = {
+  width: "Breedte (mm)",
+  height: "Hoogte (mm)",
+  depth: "Diepte (mm)",
+};
+const nicheFields = {
+  width: "nicheWidth",
+  height: "nicheHeight",
+  depth: "nicheDepth",
+  bottom: "nicheBottom",
+};
+function renderNicheTools(a) {
+  const rec = itemRecord(a),
+    slots = nicheSlots(rec),
+    panel = $("nicheTools");
+  panel.hidden = !slots.length;
+  if (!slots.length) return;
+  const picker = $("nicheSlot"),
+    old = picker.value;
+  picker.replaceChildren(
+    ...slots.map((s) => new Option(t(nicheKey[s.id]), s.id)),
+  );
+  picker.value = slots.some((s) => s.id === old) ? old : slots[0].id;
+  populateNicheInputs();
+}
+function selectedSlot() {
+  return nicheSlots(itemRecord(selectedItem())).find(
+    (s) => s.id === $("nicheSlot").value,
+  );
+}
+function populateNicheInputs() {
+  const a = selectedItem(),
+    slot = selectedSlot();
+  if (!a || !slot) return;
+  const entry = a.nichePlan?.[slot.id] ?? {};
+  for (const [key, id] of Object.entries(nicheFields))
+    $(id).value = entry[key] ?? "";
+  $("nicheNominal").textContent =
+    t("Nominale hoogte uit de kastfiche: ") + slot.heightMm + " mm";
+  $("nicheHeight").placeholder = String(slot.heightMm);
+  $("nicheModel").replaceChildren(
+    new Option(t("Geen apparaat gekozen."), ""),
+    ...nicheModels(slot).map((x) => new Option(x.model, x.model)),
+  );
+  $("nicheModel").value = entry.model ?? "";
+  showNicheComparison();
+}
+function readNiche() {
+  const data = {};
+  for (const [key, id] of Object.entries(nicheFields))
+    if ($(id).value !== "") data[key] = Number($(id).value);
+  if ($("nicheModel").value) data.model = $("nicheModel").value;
+  return data;
+}
+function showNicheComparison() {
+  const slot = selectedSlot(),
+    a = selectedItem();
+  if (!a || !slot) return;
+  const values = readNiche();
+  const models = nicheModels(slot),
+    model = models.find((x) => x.model === values.model);
+  const result = compareNiche(slot, values, model);
+  $("nicheSource").hidden = !model;
+  if (model) $("nicheSource").href = model.source;
+  const key =
+    result.status === "matches"
+      ? "De maten komen overeen met de fiche. Geen montagecontrole."
+      : result.status === "out-of-range"
+        ? "De maten komen niet overeen met de apparaatfiche."
+        : !models.length
+          ? "Geen geverifieerd apparaat voor deze nis."
+          : "Kies een apparaat en vul de ontbrekende maten in.";
+  $("nicheResult").textContent = t(key);
+  $("nicheResult").dataset.result = result.status;
+  const axes = $("nicheAxes");
+  axes.replaceChildren();
+  if (!model) return;
+  for (const [key, axis] of Object.entries(result.axes ?? {})) {
+    const li = document.createElement("li"),
+      req = axis.requiredMm;
+    const reqText = Array.isArray(req) ? req.join("–") : (req ?? "—");
+    li.textContent =
+      t(dimensionKey[key]) +
+      ": " +
+      (axis.actualMm ?? "—") +
+      (axis.source === "nominal" ? " (" + t("nominaal") + ")" : "") +
+      " / " +
+      reqText;
+    li.dataset.axis = key;
+    li.dataset.result = axis.status;
+    axes.append(li);
+  }
+}
+function saveNiche() {
+  const a = selectedItem(),
+    slot = selectedSlot();
+  if (!a || !slot) return;
+  const plan = { ...a.nichePlan },
+    data = readNiche();
+  if (Object.keys(data).length) plan[slot.id] = data;
+  else delete plan[slot.id];
+  const next = { ...a, nichePlan: plan };
+  if (!validNichePlan(next, itemRecord(a))) {
+    msg("Ongeldige nismaten.");
+    return;
+  }
+  if (Object.keys(plan).length) a.nichePlan = plan;
+  else delete a.nichePlan;
+  rebuild();
+  msg("Nisgegevens opgeslagen.");
+}
 function wireLayoutTools() {
+  $("nicheSlot").onchange = populateNicheInputs;
+  $("nicheModel").onchange = showNicheComparison;
+  for (const id of Object.values(nicheFields))
+    $(id).oninput = showNicheComparison;
+  $("nicheSave").onclick = saveNiche;
+
   $("starterApply").onclick = applyStarter;
   $("positionApply").onclick = () => {
     const a = selectedItem();
@@ -3530,7 +3754,12 @@ function wireLayoutTools() {
   $("wallAlign").onclick = () => {
     const a = selectedItem();
     if (!a) return;
-    const next = againstWall(a, state, dimensions(a), $("positionWall").value);
+    const next = againstWall(
+      a,
+      state,
+      clearanceDimensions(a),
+      $("positionWall").value,
+    );
     if (!next) {
       msg("Positie niet vrij of buiten de ruimte.");
       return;

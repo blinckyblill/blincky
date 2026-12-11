@@ -12,7 +12,7 @@ export const PREVIEW_SURFACES = Object.freeze({
   worktopBackOverhang: 0.0075,
 });
 
-const TOP_KINDS = new Set(['door', 'door2', 'draw', 'drawerDoor', 'sink', 'oven', 'hob', 'corner', 'blind', 'dish', 'openBase']);
+const TOP_KINDS = new Set(['door', 'door2', 'draw', 'drawerDoor', 'nicheBase', 'sink', 'oven', 'hob', 'corner', 'blind', 'dish', 'openBase']);
 const fixed = value => Math.round(value * 1000);
 const finiteOr = (value, fallback) => Number.isFinite(value) ? value : fallback;
 const resolve = (option, item, fallback) => finiteOr(typeof option === 'function' ? option(item) : option, fallback);

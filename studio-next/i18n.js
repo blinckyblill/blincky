@@ -1,5 +1,34 @@
 (() => {
   const ro = {
+      "Geen geverifieerd apparaat voor deze nis.":
+        "Nu există încă un aparat verificat pentru această nișă.",
+      "Nissen voor apparaten": "Nișe pentru electrocasnice",
+      "Kies nis": "Alege nișa",
+      "Binnenbreedte (mm)": "Lățime liberă (mm)",
+      "Gemeten binnenhoogte (mm)": "Înălțime interioară măsurată (mm)",
+      "Vrije binnendiepte (mm)": "Adâncime liberă (mm)",
+      "Afstand vanaf kastbodem (mm)": "Cota de la baza carcasei (mm)",
+      "Apparaat uit de fiches": "Aparat din fișele tehnice",
+      Apparaatfiche: "Fișa aparatului",
+      "Voor het tekenen ontbreekt zonder binnenmaten en positie te veel informatie. Controleer ventilatie, bevestiging en deurtechniek apart.":
+        "Pentru desen, introdu cotele interioare și poziția nișei. Verifică separat ventilația, fixarea și sistemul ușii.",
+      "Nisgegevens opslaan": "Salvează cotele nișei",
+      "Nisgegevens opgeslagen.": "Cotele nișei au fost salvate.",
+      "Ongeldige nismaten.": "Cote de nișă nevalide sau nișe suprapuse.",
+      Ovennis: "Nișă cuptor",
+      Koelkastnis: "Nișă frigider",
+      Combinis: "Nișă cuptor combi",
+      "Nominale hoogte uit de kastfiche: ":
+        "Înălțime nominală din fișa corpului: ",
+      "Geen apparaat gekozen.": "Fără aparat selectat.",
+      "De maten komen overeen met de fiche. Geen montagecontrole.":
+        "Cotele corespund fișei. Montajul nu este confirmat.",
+      "De maten komen niet overeen met de apparaatfiche.":
+        "Cotele nu corespund fișei aparatului.",
+      "Kies een apparaat en vul de ontbrekende maten in.":
+        "Alege un aparat și completează cotele lipsă.",
+      nominaal: "nominal",
+
       "Begin met een indeling": "Pornește de la o configurație",
       Startontwerp: "Configurație de pornire",
       "Keuken in L-vorm": "Bucătărie în L",

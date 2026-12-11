@@ -3,6 +3,16 @@
 **Etapa 1: previzualizare de dezvoltare, nu desen de fabricație.** Cod de verificat pe ramură separată. Versiunile `studio/`, `studio-beta/`, `studio-v07/` și site-ul comercial nu fac parte din modificare. Nu rula GitHub Pages de pe ramura de dezvoltare. Testează XR pe o adresă HTTPS izolată înainte de orice publicare.
 
 
+## Nișe de aparat, actualizarea 4
+
+În catalogul verificat poți plasa două coloane Bruynzeel 700/780 și un corp
+inferior 780 pentru cuptor. În panoul **Nișe pentru electrocasnice**,
+compară cotele din interiorul nișei cu fișa ETNA, inclusiv intervalele
+de montaj. Cotele care lipsesc rămân necompletate; înălțimea din fișa corpului
+e afișată ca nominală, nu măsurată. După ce introduci lățimea, adâncimea și poziția
+verticală, se desenează un gol schematic; golurile suprapuse sunt refuzate.
+Rezultatul nu confirmă ventilația, balamalele, racordurile sau montajul.
+
 ## De la cameră goală la proiect, actualizarea 3
 
 - Introdu măsurile și golurile, apoi pornește cu o configurație generică **în L** sau **pe un perete**. Configurațiile caută o orientare care încape, păstrează golurile și lasă toate piesele editabile. Un proiect existent nu se înlocuiește fără confirmare.

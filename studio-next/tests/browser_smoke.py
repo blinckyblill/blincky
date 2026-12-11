@@ -157,6 +157,60 @@ with sync_playwright() as p:
     assert not errors, errors
     page.close()
 
+    page,errors=page_for(1550,1000)
+    page.locator("#language").select_option("ro")
+    page.locator("#catalogFilter").select_option("700")
+    page.locator("[data-catalog-id='bz-tall-combi-600x1900']").click()
+    count(page,1)
+    assert page.locator("#nicheTools").is_visible()
+    assert page.locator("#sourcePlinth option").all_text_contents()==["170 mm","220 mm"]
+    assert page.locator("#nicheSlot").input_value()=="fridge"
+    assert "1020 mm" in page.locator("#nicheNominal").inner_text()
+    assert page.locator("#nicheWidth").input_value()==page.locator("#nicheDepth").input_value()==""
+    page.locator("#nicheModel").select_option("KKS5102")
+    assert page.locator("#nicheSource").get_attribute("href").endswith("/kks5102/")
+    assert page.locator("#nicheResult").get_attribute("data-result")=="missing"
+    page.locator("#nicheWidth").fill("559")
+    page.locator("#nicheDepth").fill("550")
+    page.locator("#nicheBottom").fill("30")
+    assert page.locator("#nicheResult").get_attribute("data-result")=="out-of-range"
+    page.locator("#nicheWidth").fill("565")
+    assert page.locator("#nicheResult").get_attribute("data-result")=="matches"
+    assert "nominal" in page.locator("[data-axis='height']").inner_text()
+    page.locator("#nicheSave").click()
+    matches_status(page,"Cotele nișei au fost salvate.")
+    page.locator("#nicheSlot").select_option("combi")
+    page.locator("#nicheModel").select_option("CM244RVS")
+    page.locator("#nicheHeight").fill("450")
+    page.locator("#nicheWidth").fill("560")
+    page.locator("#nicheDepth").fill("550")
+    page.locator("#nicheBottom").fill("800")
+    page.locator("#nicheSave").click()
+    matches_status(page,"Cote de nișă nevalide")
+    page.locator("#nicheBottom").fill("1100")
+    page.locator("#nicheSave").click()
+    matches_status(page,"Cotele nișei au fost salvate.")
+    page.locator("#save").click()
+    page.reload()
+    count(page,1)
+    page.locator("#list .item").first.click()
+    assert page.locator("#nicheModel").input_value()=="KKS5102"
+    assert page.locator("#nicheBottom").input_value()=="30"
+    page.locator("#nicheSlot").select_option("combi")
+    assert page.locator("#nicheBottom").input_value()=="1100"
+    assert page.locator("#nicheModel").input_value()=="CM244RVS"
+    with page.expect_download() as e: page.locator("#export").click()
+    exported=json.loads(Path(e.value.path()).read_text())
+    assert exported["items"][0]["nichePlan"]["combi"]["bottom"]==1100
+    upload(page,exported)
+    matches_status(page,"Proiect încărcat.")
+    count(page,1)
+    assert not errors, errors
+    if os.getenv("NICHE_SCREENSHOT"):
+        page.locator("#front").click()
+        page.locator("#stage").screenshot(path=os.getenv("NICHE_SCREENSHOT"))
+    page.close()
+
     page,errors=page_for(390,844)
     assert 290<=page.locator("#stage canvas").first.bounding_box()["height"]<660
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -166,4 +220,4 @@ with sync_playwright() as p:
     assert not errors,errors
     browser.close()
 server.shutdown()
-print("Desktop and narrow viewport: canvas, both languages, catalog, legacy copy/save/export, import validation, room limits, fixture/door/window placement and round-trip, opening collisions, undo passed.")
+print("Desktop and narrow viewport: canvas, both languages, catalog, legacy copy/save/export, import validation, room limits, fixture/door/window placement and round-trip, opening collisions, niche dimension comparison, invalid overlap rollback, undo passed.")

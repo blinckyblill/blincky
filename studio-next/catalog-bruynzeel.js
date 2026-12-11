@@ -32,7 +32,7 @@ export const bruynzeelRecords = Object.freeze([
   product('bz700-base-drawer-door-600', 'base-drawer-door', 700, ['Onderkast met lade en deur 60 cm', 'Corp inferior cu sertar și ușă 60 cm'], [600, 700, 566], 'onderkast-60-cm-breed-met-lade-en-draaideur', { kind: 'drawerDoor', detail: { drawerCount: 1, doorCount: 1 } }),
   product('bz780-base-open-600', 'base-open', 780, ['Open onderkast 60 cm', 'Corp inferior deschis 60 cm'], [600, 780, 586], 'open-onderkast-60-cm', { kind: 'openBase', overallDepthMm: 586 }),
   product('bz700-sink-door-600', 'sink-housing', 700, ['Spoelkast met deur 60 cm', 'Corp pentru chiuvetă cu ușă 60 cm'], [600, 700, 566], 'gootsteenkast-60-cm-met-draaideur', { kind: 'door', detail: { sinkCutoutSpecified: false } }),
-  product('bz780-oven-base-600', 'oven-housing', 780, ['Ovenkast 60 cm', 'Corp inferior pentru cuptor 60 cm'], [600, 780, 566], 'ovenkast-60-cm', { overallDepthMm: 588, detail: { ovenNicheHeightMm: 600 } }),
+  product('bz780-oven-base-600', 'oven-housing', 780, ['Ovenkast 60 cm', 'Corp inferior pentru cuptor 60 cm'], [600, 780, 566], 'ovenkast-60-cm', { kind: 'nicheBase', overallDepthMm: 588, detail: { ovenNicheHeightMm: 600 } }),
   product('bz780-le-mans-1000', 'corner-base', 780, ['Hoekonderkast Le Mans, romp 100 cm', 'Corp inferior de colț Le Mans, carcasă 100 cm'], [1000, 780, 566], 'hoekonderkast-le-mans-deur-60cm', { detail: { doorWidthMm: 600 } }),
   product('bz-wall-door-600x650', 'wall-door', null, ['Bovenkast met deur 60 × 65 cm', 'Corp suspendat cu ușă 60 × 65 cm'], [600, 650, 340], 'bovenkast-60-x-65-cm', { kind: 'wall', detail: { assortment: 780 } }),
   product('bz-wall-open-600x650', 'wall-open', null, ['Open bovenkast 60 × 65 cm', 'Corp suspendat deschis 60 × 65 cm'], [600, 650, 360], 'open-bovenkast-60-x-65-cm', { kind: 'wallOpen', overallDepthMm: 360 }),
@@ -43,8 +43,8 @@ export const bruynzeelRecords = Object.freeze([
   product('bz-tall-pantry-600x2080', 'pantry', null, ['Voorraadkast met 3 binnenladen 60 × 208 cm', 'Corp înalt cu 3 sertare interioare 60 × 208 cm'], [600, 2080, 566], 'voorraadkast-met-3-interne-laden-208cm', { detail: { internalDrawerCount: 3 } }),
   product('bz-tall-crockery-600x2080', 'crockery', null, ['Servieskast 60 × 208 cm', 'Vitrină înaltă 60 × 208 cm'], [600, 2080, 566], 'servieskast-60-x-208-cm', { detail: { assortment: 780 } }),
   product('bz-tall-pantry-300x1950', 'pantry', null, ['Voorraadkast met 5 binnenladen 30 × 195 cm', 'Corp înalt cu 5 sertare interioare 30 × 195 cm'], [300, 1950, 566], 'voorraadkast-5-interne-laden-30-x-195-cm', { detail: { internalDrawerCount: 5 } }),
-  product('bz-tall-combi-600x2080', 'tall-appliance-housing', null, ['Ombouwkast voor koelkast en combi-oven 60 × 208 cm', 'Corp pentru frigider și cuptor combi 60 × 208 cm'], [600, 2080, 566], 'ombouwkast-60-x-208-cm-voor-koelkast-88-cm-en-combi-45-cm', { overallDepthMm: 588, detail: { refrigeratorNicheHeightMm: 880, combiNicheHeightMm: 450 } }),
-  product('bz-tall-combi-600x1900', 'tall-appliance-housing', null, ['Ombouwkast voor koelkast en combi-oven 60 × 190 cm', 'Corp pentru frigider și cuptor combi 60 × 190 cm'], [600, 1900, 566], 'voordeelset-etna-koelkast-102cm-en-combi-met-hoge-kast-190cm', { detail: { refrigeratorNicheHeightMm: 1020, combiNicheHeightMm: 450, assortment: 700 } }),
+  product('bz-tall-combi-600x2080', 'tall-appliance-housing', null, ['Ombouwkast voor koelkast en combi-oven 60 × 208 cm', 'Corp pentru frigider și cuptor combi 60 × 208 cm'], [600, 2080, 566], 'ombouwkast-60-x-208-cm-voor-koelkast-88-cm-en-combi-45-cm', { kind: 'nicheTower', overallDepthMm: 588, detail: { refrigeratorNicheHeightMm: 880, combiNicheHeightMm: 450, assortment: 780 } }),
+  product('bz-tall-combi-600x1900', 'tall-appliance-housing', null, ['Ombouwkast voor koelkast en combi-oven 60 × 190 cm', 'Corp pentru frigider și cuptor combi 60 × 190 cm'], [600, 1900, 566], 'voordeelset-etna-koelkast-102cm-en-combi-met-hoge-kast-190cm', { kind: 'nicheTower', detail: { refrigeratorNicheHeightMm: 1020, combiNicheHeightMm: 450, assortment: 700 } }),
   product('bz-laminate-custom-600x32', 'worktop', null, ['Kunststof werkblad op maat, 60 cm diep', 'Blat laminat la comandă, adâncime 60 cm'], [null, 32, 600], 'aanrechtbladen/kunststof-aanrechtbladen-op-maat', { dimensionsBasis: 'overall', overallDepthMm: 600, detail: { widthMeaning: 'custom-length' } }),
   product('bz-plinth-kit-3600x100', 'plinth', null, ['Plintpakket 360 × 10 cm', 'Set soclu 360 × 10 cm'], [3600, 100, null], 'plintpakket-360-x-10-cm', { dimensionsBasis: 'overall' }),
   product('bz-sink-liner-5675', 'accessory', null, ['Aluminium inlegbodem voor een spoelkast', 'Tavă de aluminiu pentru corpul de chiuvetă'], [567.5, null, 487], 'alubodem-gootsteenkast-60-cm', { dimensionsBasis: 'overall', overallDepthMm: 487, detail: { compatibleCarcassWidthMm: 600, compatibleCarcassDepthMm: 566 } }),
@@ -53,13 +53,13 @@ export const bruynzeelRecords = Object.freeze([
 // Exact manufacturer models in this particular Bruynzeel package, not all
 // compatible equipment. Ranges remain ranges; neither fit nor cutout is inferred.
 const appliancePackage = website + 'parallel-keuken-met-apparatuur-240-120-cm';
-function appliance(model, family, nl, ro, dimensionsMm, installationMm) {
+function appliance(model, family, nl, ro, dimensionsMm, installationMm, reference = appliancePackage) {
   return Object.freeze({
     model, family, labels: Object.freeze({ nl, ro }),
     dimensionsMm: Object.freeze(dimensionsMm),
     installationMm: Object.freeze(installationMm),
     source: 'https://etna.nl/keukenapparatuur/' + model.toLowerCase() + '/',
-    bruynzeelReference: appliancePackage,
+    bruynzeelReference: reference,
     fidelity: 'inventory-only',
   });
 }
@@ -72,6 +72,14 @@ export const bruynzeelReferenceAppliances = Object.freeze([
     { width: 595, height: 460, depth: 570 }, { width: 560, height: 450, depth: 550 }),
   appliance('AB260RVS', 'hood', 'Schouwkap', 'Hotă decorativă',
     { width: 598, height: Object.freeze([640, 1175]), depth: 450 }, {}),
+  appliance('KKS5102', 'refrigerator', 'Inbouwkoelkast', 'Frigider încorporabil',
+    { width: 540, height: 1020, depth: 545 },
+    { width: Object.freeze([560, 570]), height: Object.freeze([1020, 1040]), depth: 550 },
+    website + 'voordeelset-etna-koelkast-102cm-en-combi-met-hoge-kast-190cm'),
+  // Manufacturer example for the nominal 88 cm niche; not a Bruynzeel bundle claim.
+  appliance('KKS5088', 'refrigerator', 'Inbouwkoelkast', 'Frigider încorporabil',
+    { width: 540, height: 875, depth: 545 },
+    { width: Object.freeze([560, 570]), height: Object.freeze([875, 895]), depth: 550 }, null),
   appliance('KCS5178', 'refrigerator', 'Koel-vriescombinatie', 'Combină frigorifică',
     { width: 540, height: 1770, depth: 540 }, { width: Object.freeze([560, 570]), height: Object.freeze([1775, 1780]), depth: 560 }),
 ]);

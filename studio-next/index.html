@@ -388,6 +388,17 @@
         font-weight: bold;
         color: #6b5228;
       }
+      #nicheAxes {
+        padding-left: 1rem;
+      }
+      #nicheAxes li[data-result="out-of-range"],
+      #nicheResult[data-result="out-of-range"] {
+        color: #943b2b;
+        font-weight: 650;
+      }
+      #nicheAxes li[data-result="matches"] {
+        color: #31604c;
+      }
       #extraParts {
         padding-left: 1rem;
       }
@@ -965,6 +976,60 @@
           </div>
           <button type="button" id="wallAlign" data-i18n="Uitlijnen tegen muur">
             Uitlijnen tegen muur
+          </button>
+        </section>
+        <section id="nicheTools" class="kit-tools" hidden>
+          <h3 data-i18n="Nissen voor apparaten">Nissen voor apparaten</h3>
+          <div class="field">
+            <label for="nicheSlot" data-i18n="Kies nis">Kies nis</label
+            ><select id="nicheSlot"></select>
+          </div>
+          <p id="nicheNominal" class="notice"></p>
+          <div class="field">
+            <label for="nicheWidth" data-i18n="Binnenbreedte (mm)"
+              >Binnenbreedte (mm)</label
+            ><input id="nicheWidth" type="number" step="1" min="1" />
+          </div>
+          <div class="field">
+            <label for="nicheHeight" data-i18n="Gemeten binnenhoogte (mm)"
+              >Gemeten binnenhoogte (mm)</label
+            ><input id="nicheHeight" type="number" step="1" min="1" />
+          </div>
+          <div class="field">
+            <label for="nicheDepth" data-i18n="Vrije binnendiepte (mm)"
+              >Vrije binnendiepte (mm)</label
+            ><input id="nicheDepth" type="number" step="1" min="1" />
+          </div>
+          <div class="field">
+            <label for="nicheBottom" data-i18n="Afstand vanaf kastbodem (mm)"
+              >Afstand vanaf kastbodem (mm)</label
+            ><input id="nicheBottom" type="number" step="1" min="0" />
+          </div>
+          <div class="field">
+            <label for="nicheModel" data-i18n="Apparaat uit de fiches"
+              >Apparaat uit de fiches</label
+            ><select id="nicheModel"></select>
+          </div>
+          <p id="nicheResult" class="notice" role="status"></p>
+          <ul id="nicheAxes" class="notice"></ul>
+          <a
+            id="nicheSource"
+            data-i18n="Apparaatfiche"
+            target="_blank"
+            rel="noopener noreferrer"
+            hidden
+            >Apparaatfiche</a
+          >
+          <p
+            class="notice"
+            data-i18n="Voor het tekenen ontbreekt zonder binnenmaten en positie te veel informatie. Controleer ventilatie, bevestiging en deurtechniek apart."
+          >
+            Voor het tekenen ontbreekt zonder binnenmaten en positie te veel
+            informatie. Controleer ventilatie, bevestiging en deurtechniek
+            apart.
+          </p>
+          <button type="button" id="nicheSave" data-i18n="Nisgegevens opslaan">
+            Nisgegevens opslaan
           </button>
         </section>
         <section id="fixtureTools" class="kit-tools">

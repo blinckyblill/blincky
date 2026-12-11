@@ -35,11 +35,11 @@ individual configurations, connectors, fillers and replacement fronts.
 | Base cabinets | Source rows for single-door, two-door, drawers, drawer+door, open, sink and Le Mans corner | Check structured fronts, true hinge/door sizes and swing, corner clearance, shelf hardware and fixtures; add further widths and item-level variants |
 | Upper cabinets | Door, open, flap and hood housing reference rows | Need reviewed dimensions and geometry for hardware setbacks, corner upper footprint, regalen and fillers |
 | Tall cabinets | Pantry, crockery, half-height and refrigerator/combi housings | Model each niche and ventilation path; no assumption that a fridge or combi freely fits a similarly named housing |
-| Appliances | Five explicitly referenced ETNA models, separate external and installation dimensions | Installation diagrams, compatibility, door-panel/ventilation envelopes and exact clearance checks |
+| Appliances | Seven ETNA references, with exterior and installation dimensions kept separate | Installation diagrams, compatibility, door-panel/ventilation envelopes and exact clearance checks |
 | Worktops | One made-to-order laminate family, 600 mm deep and 32 mm thick | Other materials, exact cutouts, seams, support, field tolerances and fabrication validation |
 | Plinths and accessories | One 3600 × 100 mm plinth kit and one sink liner | Additional sizes, trims, brackets, side strips, hardware and compatibility rules |
 
-Eleven rows with a supported preview `kind` are placeable, including open boxes, flaps, and drawer/door combinations. Even those are
+Fourteen rows with a supported preview `kind` are placeable, including open boxes, flaps, drawer/door combinations and three appliance housings. Even those are
 approximate visuals, not vendor CAD. A sink cabinet is shown as a door
 cabinet, with no manufactured hole or sink automatically implied. The
 drawer preview shows the verified number of visible fronts but does not
@@ -47,6 +47,33 @@ claim their exact heights. Le Mans does not use a generic 90° L shape: its
 stock row specifies a 1000 mm body and a 600 mm door, and stays inventory-only.
 The remaining inventory rows and the ETNA references are not treated as
 fit-verified models. Use the source URLs attached to individual rows.
+
+## Niche checks in the editor
+
+Three Bruynzeel housings can be placed as dimensioned, schematic shells.
+The [780 oven base](https://webwinkel.bruynzeelkeukens.nl/ovenkast-60-cm)
+lists a nominal oven niche of 600 mm. The [780 tall unit](https://webwinkel.bruynzeelkeukens.nl/ombouwkast-60-x-208-cm-voor-koelkast-88-cm-en-combi-45-cm)
+lists 880 mm for the refrigerator and 450 mm for a combi. The
+[700 package](https://webwinkel.bruynzeelkeukens.nl/voordeelset-etna-koelkast-102cm-en-combi-met-hoge-kast-190cm)
+lists 1020 mm and 450 mm, and expressly pairs ETNA KKS5102 and CM244RVS.
+The cabinet width/depth are not the clear internal width/depth. Vertical offsets
+are unknown until entered. The shell uses the stated overall depth where available
+for plan clearances and keeps the carcass dimensions separate.
+
+The editor compares actual entered dimensions to the installation sheet and
+marks any source-based height as nominal. Explicit ranges are inclusive; a
+single published value is compared to that exact nominal figure, not treated
+as a minimum. An opening is drawn only once width, depth and bottom offset
+are provided; the vertical opening is centered horizontally as a schematic, not
+a manufacturer detail. This is **dimensional comparison, not approval** for
+ventilation, fixing, door movement or installation.
+
+ETNA: [CM244RVS](https://etna.nl/keukenapparatuur/cm244rvs/)
+has its own installation dimensions distinct from its external front;
+[KKS5102](https://etna.nl/keukenapparatuur/kks5102/) is the model named in
+the 700 package; [KKS5088](https://etna.nl/keukenapparatuur/kks5088/) is a
+manufacturer reference for comparison, not a confirmed bundle with the 780 unit.
+
 
 References: [Bruynzeel 780 details](https://webwinkel.bruynzeelkeukens.nl/assortiment-780),
 [example package naming the five ETNA appliance models](https://webwinkel.bruynzeelkeukens.nl/parallel-keuken-met-apparatuur-240-120-cm).
