@@ -63,7 +63,7 @@ export function buildSurfaces(items, dimensions, catalog, colors, emit, options 
 
   for (const item of items) {
     const kind = catalog[item.type]?.[4];
-    if (!kind || !(item.surfaceSupport ?? TOP_KINDS.has(kind))) continue;
+    if (!kind || !(item.surfaceSupport ?? (item.type === "fitFiller" || TOP_KINDS.has(kind)))) continue;
     const [w, h, d] = dimensions(item);
     if (![w, h, d, item.x, item.z].every(Number.isFinite) || Math.min(w, h, d) <= 0) continue;
     const leg = kind === 'corner' ? cornerLegDepth(w, d, resolve(options.cornerLeg, item, 0.56)) : 0;

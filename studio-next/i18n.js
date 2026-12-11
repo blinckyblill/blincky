@@ -1,5 +1,67 @@
 (() => {
   const ro = {
+      "Passend maken wissen": "Elimină potrivirea și panourile ei",
+      "Probeer 3100 mm met vijf kasten":
+        "Încearcă exemplul: 5 corpuri, 3100 mm",
+      "Kastenrij centreren en montageblad":
+        "Centrează șirul și pregătește fișa de montaj",
+      "Selecteer een onderkast tegen de muur. Gebruik de vrije maten vanaf de linkerhoek, gezien vanuit de ruimte.":
+        "Selectează un corp inferior lângă perete. Măsoară limitele libere de la colțul din stânga, privind peretele din cameră.",
+      Muur: "Perete",
+      "Kamerwand achter": "Peretele din spate",
+      "Kamerwand voor": "Peretele din față",
+      "Kamerwand links": "Peretele din stânga",
+      "Kamerwand rechts": "Peretele din dreapta",
+      "Begin vrij (mm)": "Începutul deschiderii (mm)",
+      "Einde vrij (mm)": "Sfârșitul deschiderii (mm)",
+      "Passtuk links (mm), leeg = centreren":
+        "Completare stânga (mm). Lasă gol pentru centrare.",
+      "Rij passend maken": "Potrivește șirul",
+      "Controle vóór montage": "Verificări înainte de montaj",
+      "Bekijk montageblad": "Vezi fișa de montaj",
+      "Print of bewaar als PDF": "Tipărește sau salvează PDF",
+      "Geef een geldig bereik op in hele millimeters.":
+        "Introdu limite valide în milimetri întregi.",
+      "De rij is breder dan de opgegeven vrije maat.":
+        "Șirul e mai lat decât spațiul liber introdus.",
+      "Selecteer een rechte rij met een onderkast aan beide uiteinden.":
+        "Selectează un șir drept, cu un corp inferior la fiecare capăt.",
+      "Het linker passtuk past niet in de resterende maat.":
+        "Panoul din stânga nu încape în spațiul rămas.",
+      "De vrije maat vraagt een passtuk groter dan 600 mm. Voeg een kast toe of pas de vrije maat aan.":
+        "Panoul necesar ar depăși limita de 600 mm a editorului. Adaugă un corp sau corectează limita liberă.",
+      "Rij niet verplaatst: een kast, opening of kamergrens zit in de weg.":
+        "Șirul nu a fost mutat: verifică celelalte corpuri, golurile și limitele camerei.",
+      Kastenrij: "Șir de corpuri",
+      "De rij is gewijzigd. Maak de rij opnieuw passend vóór het printen.":
+        "Șirul s-a modificat. Recalculează potrivirea înainte de tipărire.",
+      "Nog geen passend gemaakte rij op deze wand.":
+        "Nu ai calculat încă potrivirea unui șir pe acest perete.",
+      "Passtuk wandrij": "Panou de completare",
+      "Ongeldig montageblad.": "Fișă de montaj nevalidă.",
+      Grepen: "Mânere",
+      "Passtukken nameten": "Măsurarea panourilor de completare",
+      "Afdichting onder plint": "Etanșarea sub soclu",
+      "Ledlengte en voeding": "Lungimea și alimentarea LED",
+      "Mdf rond afzuigkap": "MDF în jurul hotei",
+      "Water, afvoer en elektra controleren": "Apă, scurgere și electricitate",
+      "Te controleren": "De verificat",
+      Gecontroleerd: "Verificat",
+      "Niet van toepassing": "Nu se aplică",
+      Montageblad: "Fișă de montaj",
+      Revisie: "Revizia",
+      "Alle maten in mm. Vooraanzicht, gezien vanuit de ruimte.":
+        "Cote în mm. Vedere frontală, din interiorul camerei.",
+      "Vanaf de linkerhoek": "De la colțul stâng",
+      "Gemeten vrije breedte": "Lățime liberă măsurată",
+      "Bemaat vooraanzicht": "Vedere frontală cotată",
+      "Afgewerkte vloer": "Podea finisată",
+      "Van (mm)": "De la (mm)",
+      "Tot (mm)": "Până la (mm)",
+      "Onderkant (mm)": "Margine jos (mm)",
+      "Bovenkant (mm)": "Margine sus (mm)",
+      "Ontwerpmaten, geen zaaglijst of installatieadvies. Meet vóór bestelling en montage opnieuw na.":
+        "Cote de proiectare, nu listă de debitare sau plan de instalații. Verifică măsurătorile înainte de comandă și montaj.",
       "Geen geverifieerd apparaat voor deze nis.":
         "Nu există încă un aparat verificat pentru această nișă.",
       "Nissen voor apparaten": "Nișe pentru electrocasnice",

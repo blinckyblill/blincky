@@ -1,4 +1,6 @@
 import * as T from "three";
+import { wallRun, fitWall, describeWall, validInstaller } from "./installer.js";
+import { renderChecks, renderInstallerSheet } from "./installer-ui.js";
 import {
   nicheSlots,
   nicheModels,
@@ -76,6 +78,7 @@ function clearanceDimensions(a) {
 }
 
 function plinthHeight(a) {
+  if (a.type === "fitFiller") return a.kick / 1000;
   const options = plinthOptions(a);
   return options ? (a.plinth ?? options[0]) / 1000 : 0.12;
 }
@@ -226,6 +229,7 @@ const catalog = {
   island90: ["Eilandkast 90", 0.9, 0.72, 0.56, "draw"],
   corner90: ["Hoekkast L 90", 0.9, 0.72, 0.9, "corner"],
   blind110: ["Blinde hoekkast 110", 1.1, 0.72, 0.56, "blind"],
+  fitFiller: ["Passtuk wandrij", 0.05, 0.72, 0.56, "filler"],
   fill5: ["Passtuk 5", 0.05, 0.72, 0.56, "filler"],
   fill10: ["Passtuk 10", 0.1, 0.72, 0.56, "filler"],
   fill15: ["Passtuk 15", 0.15, 0.72, 0.56, "filler"],
@@ -728,6 +732,12 @@ function limits(a) {
   if (itemRecord(a)) return catalog[a.type].slice(1, 4).map((n) => [n, n]);
   const k = catalog[a.type][4];
   // Adjustable ranges for generic preview objects, not supplier specifications.
+  if (a.type === "fitFiller")
+    return [
+      [0.001, 0.6],
+      [0.25, 1.5],
+      [0.15, 1.2],
+    ];
   if (a.type === "islandBack120")
     return [
       [0.15, 4],
@@ -1081,7 +1091,17 @@ function cabinet(a) {
     return g;
   }
   if (kind === "filler") {
-    box(g, w, h, 0.022, 0, h / 2, d / 2, a.color);
+    const thickness = 0.022; // Only a visual front in this preview, not a cut dimension.
+    box(
+      g,
+      w,
+      h,
+      thickness,
+      0,
+      h / 2,
+      d / 2 - (a.type === "fitFiller" ? thickness / 2 : 0),
+      a.color,
+    );
     return g;
   }
   if (kind === "corner") {
@@ -1474,7 +1494,9 @@ function verticalRange(a) {
     0,
     plinthHeight(a) +
       h +
-      (k === "tall" || k === "nicheTower" || k === "filler"
+      (k === "tall" ||
+      k === "nicheTower" ||
+      (k === "filler" && a.type !== "fitFiller")
         ? 0
         : WORKTOP_THICKNESS),
   ];
@@ -1690,6 +1712,7 @@ function updateUI() {
   renderPositionTools(a);
   renderNicheTools(a);
   renderExtraParts();
+  refreshInstaller(a);
   renderFixtureControls(a);
   renderOpeningList();
   syncContext();
@@ -1944,6 +1967,7 @@ function demo() {
   deleted = [];
   $("context").hidden = true;
   state = { w: 4.8, d: 3.6, items: [], openings: [] };
+  resetInstallerInputs();
   openingSelection = "";
   serial = 0;
   selected = null;
@@ -2007,6 +2031,7 @@ function snapshot() {
     d: state.d,
     items: state.items,
     openings: state.openings,
+    ...(state.installer ? { installer: state.installer } : {}),
     finish,
   };
 }
@@ -2032,6 +2057,7 @@ function validate(s) {
       validateOpenings(s, s.openings))
   )
     throw Error("Ongeldige muuropeningen.");
+  if (!validInstaller(s.installer)) throw Error("Ongeldig montageblad.");
   const validColor = (c) => typeof c === "string" && /^#[a-f0-9]{6}$/i.test(c);
   const ids = new Set();
   for (const a of s.items) {
@@ -2051,6 +2077,14 @@ function validate(s) {
       !(a.handle === "none" || Object.hasOwn(metals, a.handle))
     )
       throw Error("Ongeldige kast");
+    if (
+      a.type === "fitFiller" &&
+      (!Array.isArray(a.size) ||
+        !Number.isInteger(a.kick) ||
+        a.kick < 0 ||
+        a.kick > 250)
+    )
+      throw Error("Ongeldig montageblad.");
     if (a.size !== undefined && !validDimensions(a, a.size))
       throw Error("Ongeldige kastmaat.");
     if (
@@ -2077,6 +2111,7 @@ function restore(s) {
   const next = {
     w: s.w,
     d: s.d,
+    ...(s.installer ? { installer: s.installer } : {}),
     items: s.items.map((a) => ({ ...a, hinge: hingeSide(a) })),
     openings: (s.openings ?? []).map((o) => ({
       id: o.id,
@@ -2095,7 +2130,15 @@ function restore(s) {
     throw Error("Overlappende kasten");
   }
   openingSelection = "";
-  serial = Math.max(0, ...state.items.map((a) => a.id));
+  serial = Math.max(
+    0,
+    ...state.items.map((a) => a.id),
+    ...Object.values(state.installer?.runs ?? {}).flatMap((run) => [
+      ...run.ids,
+      ...run.ends.filter((v) => v !== null),
+    ]),
+  );
+  resetInstallerInputs();
   selected = null;
   deleted = [];
   $("context").hidden = true;
@@ -3122,7 +3165,8 @@ function drawXR() {
       b("Terug", () => (xrPage = "main"));
     } else {
       const items = Object.entries(catalog).filter(
-        ([id, v]) => category(v[4], id) === catalogCategory,
+        ([id, v]) =>
+          id !== "fitFiller" && category(v[4], id) === catalogCategory,
       );
       const pages = Math.ceil(items.length / 18);
       catalogPage = Math.min(catalogPage, pages - 1);
@@ -3293,6 +3337,7 @@ function renderCatalog() {
   const query = normalize($("catalogSearch").value);
   container.replaceChildren();
   for (const [id, [label, w, , , kind]] of Object.entries(catalog)) {
+    if (id === "fitFiller") continue;
     if (
       categoryFilter !== "all" &&
       String(category(kind, id)) !== categoryFilter
@@ -3605,6 +3650,8 @@ function applyStarter() {
   )
     return;
   state.items = chosen;
+  delete state.installer;
+  resetInstallerInputs();
   serial = Math.max(serial, ...chosen.map((a) => a.id));
   selected = null;
   deleted = [];
@@ -3809,6 +3856,282 @@ function wireLayoutTools() {
   fillOpening();
 }
 
+const wallLabel = {
+  back: "Kamerwand achter",
+  front: "Kamerwand voor",
+  left: "Kamerwand links",
+  right: "Kamerwand rechts",
+};
+const fitKinds = new Set([
+  "door",
+  "door2",
+  "draw",
+  "drawerDoor",
+  "sink",
+  "oven",
+  "hob",
+  "openBase",
+  "dish",
+  "nicheBase",
+]);
+const fitError = {
+  bounds: "Geef een geldig bereik op in hele millimeters.",
+  short: "De rij is breder dan de opgegeven vrije maat.",
+  run: "Selecteer een rechte rij met een onderkast aan beide uiteinden.",
+  offset: "Het linker passtuk past niet in de resterende maat.",
+  large:
+    "De vrije maat vraagt een passtuk groter dan 600 mm. Voeg een kast toe of pas de vrije maat aan.",
+  blocked:
+    "Rij niet verplaatst: een kast, opening of kamergrens zit in de weg.",
+};
+let lastFitSelection = null,
+  lastFitWall = null,
+  fitNotice = null;
+const installerData = () => (state.installer ??= { runs: {}, checks: {} });
+function installerPiece(a) {
+  if (!a || !fitKinds.has(catalog[a.type][4])) return null;
+  const [w, h, d] = dimensions(a);
+  // A single straight elevation does not rotate or move corner or tall furniture.
+  // Exclude models that have distinct clearance and visual depths for now.
+  if (Math.abs(clearanceDimensions(a)[2] - d) > 0.00001) return null;
+  const isDish = catalog[a.type][4] === "dish";
+  return {
+    ...a,
+    w,
+    h,
+    d,
+    y: isDish ? 0 : plinthHeight(a),
+    endSupport: !isDish,
+  };
+}
+function fittedDescription(wall) {
+  const run = state.installer?.runs[wall];
+  if (!run) return null;
+  const byId = new Map(state.items.map((a) => [a.id, a]));
+  return describeWall(
+    state,
+    wall,
+    run,
+    state.items,
+    run.ids.map((id) => installerPiece(byId.get(id))),
+  );
+}
+function selectFitWall(wall) {
+  $("fitWall").value = wall;
+  const run = state.installer?.runs[wall];
+  $("fitFrom").value = run?.from ?? 0;
+  $("fitTo").value = run?.to ?? Math.round(wallLength(state, wall) * 1000);
+  $("fitLeft").value = run?.left ?? "";
+  lastFitWall = wall;
+  fitNotice = null;
+}
+function resetInstallerInputs() {
+  lastFitSelection = null;
+  selectFitWall("back");
+  $("installerSheet").hidden = true;
+  document.dispatchEvent(new Event("installer-loaded"));
+}
+function showInstallerSheet(scroll = false) {
+  const wall = $("fitWall").value,
+    desc = fittedDescription(wall);
+  const el = $("installerSheet");
+  el.hidden = !desc;
+  if (!desc) return false;
+  renderInstallerSheet(el, {
+    run: state.installer.runs[wall],
+    desc,
+    wallName: t(wallLabel[wall]),
+    checks: state.installer.checks,
+    label: catalogLabel,
+    t,
+  });
+  if (scroll) el.scrollIntoView({ block: "start" });
+  return true;
+}
+function refreshInstaller(a) {
+  if (a?.id !== lastFitSelection) {
+    lastFitSelection = a?.id;
+    const matched =
+      a &&
+      WALLS.find(
+        (wall) =>
+          wallRun(state, wall, [installerPiece(a)].filter(Boolean), a.id)
+            .length > 0,
+      );
+    if (matched && matched !== $("fitWall").value) {
+      selectFitWall(matched);
+      $("installerSheet").hidden = true;
+    }
+  }
+  if (!lastFitWall) selectFitWall($("fitWall").value);
+  const wall = $("fitWall").value,
+    desc = fittedDescription(wall),
+    saved = state.installer?.runs[wall];
+  $("sheetShow").disabled = $("sheetPrint").disabled = !desc;
+  $("fitReset").hidden = !saved;
+  $("fitStatus").textContent = fitNotice
+    ? t(fitNotice)
+    : desc
+      ? t("Links") +
+        " " +
+        desc.left +
+        " mm · " +
+        t("Kastenrij") +
+        " " +
+        desc.total +
+        " mm · " +
+        t("Rechts") +
+        " " +
+        desc.right +
+        " mm."
+      : t(
+          saved
+            ? "De rij is gewijzigd. Maak de rij opnieuw passend vóór het printen."
+            : "Nog geen passend gemaakte rij op deze wand.",
+        );
+  if (!$("installerSheet").hidden) showInstallerSheet();
+}
+function applyFit() {
+  const wall = $("fitWall").value,
+    a = selectedItem();
+  const fail = (key) => {
+    fitNotice = fitError[key];
+    refreshInstaller(a);
+  };
+  const items = state.items.map(installerPiece).filter(Boolean);
+  const row = wallRun(state, wall, items, a?.id);
+  if (!row.length) return fail("run");
+  const from = $("fitFrom").valueAsNumber,
+    to = $("fitTo").valueAsNumber;
+  const override =
+    $("fitLeft").value === "" ? null : $("fitLeft").valueAsNumber;
+  const fit = fitWall(state, wall, row, from, to, override);
+  if (fit.error) return fail(fit.error);
+  const existing = state.installer?.runs[wall],
+    rowIds = row.map((p) => p.id);
+  // Do not change membership of another wall silently after a manual move.
+  if (
+    Object.entries(state.installer?.runs ?? {}).some(
+      ([k, r]) => k !== wall && r.ids.some((id) => rowIds.includes(id)),
+    )
+  )
+    return fail("blocked");
+  const oldFiller = (id) =>
+    state.items.find((b) => b.id === id && b.type === "fitFiller");
+  let nextSerial = serial;
+  const ends = fit.ends.map((p, i) => {
+    const source = i ? row.at(-1) : row[0];
+    return (
+      p && {
+        ...p,
+        id: oldFiller(existing?.ends[i])?.id ?? ++nextSerial,
+        type: "fitFiller",
+        top: source.top,
+        color: source.color,
+        handle: "none",
+        hinge: "left",
+      }
+    );
+  });
+  const grouped = new Map(fit.moves.map((pos) => [pos.id, pos]));
+  const proposed = state.items
+    .filter((b) => b.type !== "fitFiller" || !existing?.ends.includes(b.id))
+    .map((b) => (grouped.has(b.id) ? { ...b, ...grouped.get(b.id) } : b))
+    .concat(ends.filter(Boolean));
+  if (
+    proposed.length > 200 ||
+    !Number.isSafeInteger(nextSerial) ||
+    !starterFits(proposed)
+  )
+    return fail("blocked");
+  const run = {
+    from,
+    to,
+    left: fit.left,
+    ids: rowIds,
+    ends: ends.map((p) => p?.id ?? null),
+    revision: (existing?.revision ?? 0) + 1,
+  };
+  if (!Number.isSafeInteger(run.revision)) return fail("blocked");
+  installerData().runs[wall] = run;
+  state.items = proposed;
+  serial = nextSerial;
+  fitNotice = null;
+  rebuild();
+  view("top");
+}
+function wireInstaller() {
+  $("fitWall").onchange = () => {
+    selectFitWall($("fitWall").value);
+    $("installerSheet").hidden = true;
+    refreshInstaller(selectedItem());
+  };
+  $("fitApply").onclick = applyFit;
+  $("fitReset").onclick = () => {
+    const wall = $("fitWall").value,
+      run = state.installer?.runs[wall];
+    if (!run) return;
+    state.items = state.items.filter(
+      (a) => a.type !== "fitFiller" || !run.ends.includes(a.id),
+    );
+    delete state.installer.runs[wall];
+    selectFitWall(wall);
+    rebuild();
+  };
+  $("fitExample").onclick = () => {
+    if (
+      (state.items.length || state.openings.length || state.installer) &&
+      !confirm(t("Voorbeeld laden? Huidige ontwerp wordt vervangen."))
+    )
+      return;
+    state = { w: 3.1, d: 3, openings: [], items: [] };
+    serial = 0;
+    deleted = [];
+    openingSelection = "";
+    $("context").hidden = true;
+    for (let i = 0; i < 5; i++)
+      state.items.push({
+        id: ++serial,
+        type: "base60",
+        x: (300 + i * 600) / 1000 - state.w / 2,
+        z: -state.d / 2 + 0.28,
+        r: 0,
+        ...finish,
+        hinge: "left",
+      });
+    selected = 1;
+    scope = "one";
+    $("roomW").value = 310;
+    $("roomD").value = 300;
+    resetInstallerInputs();
+    roomBuild();
+    applyFit();
+  };
+  $("sheetShow").onclick = () => showInstallerSheet(true);
+  $("sheetPrint").onclick = () => {
+    if (!showInstallerSheet()) return;
+    document.body.classList.add("print-installer");
+    try {
+      window.print();
+    } finally {
+      document.body.classList.remove("print-installer");
+    }
+  };
+  const refreshChecks = () =>
+    renderChecks(
+      $("installerChecks"),
+      state.installer?.checks ?? {},
+      (key, value) => {
+        installerData().checks[key] = value;
+        if (!$("installerSheet").hidden) showInstallerSheet();
+      },
+      t,
+    );
+  refreshChecks();
+  window.addEventListener("studio-language", refreshChecks);
+  document.addEventListener("installer-loaded", refreshChecks);
+}
+
 function exportParts() {
   const heading = [
     "Pos.",
@@ -3821,7 +4144,9 @@ function exportParts() {
   const rows = [heading];
   const fmt = (n) => (Number.isFinite(n) ? Math.round(n * 10000) / 10 : "");
   for (const a of state.items) {
-    rows.push([a.id, catalogLabel(a.type), ...dimensions(a).map(fmt), 1]);
+    const size = dimensions(a).map(fmt);
+    if (a.type === "fitFiller") size[2] = ""; // No fabricated depth in a parts export.
+    rows.push([a.id, catalogLabel(a.type), ...size, 1]);
     for (const id of Object.values(a.fixtures ?? {})) {
       const f = FIXTURES[id];
       if (f)
@@ -3852,6 +4177,7 @@ function wire() {
   $("categoryFilter").onchange = renderCatalog;
   $("catalogSearch").oninput = renderCatalog;
   wireLayoutTools();
+  wireInstaller();
   $("copyLegacy").onclick = () => {
     try {
       const saved = localStorage.getItem(LEGACY_KEY);
@@ -3916,6 +4242,8 @@ function wire() {
     clear: () => {
       if (confirm(t("Alle kasten verwijderen?"))) {
         state.items = [];
+        delete state.installer;
+        resetInstallerInputs();
         selected = null;
         deleted = [];
         rebuild();

@@ -529,6 +529,134 @@
       #mountField[hidden] {
         display: none !important;
       }
+      #installerTool {
+        margin-block: 0.8rem;
+      }
+      #installerTool > :not(summary) {
+        margin-block: 0.45rem;
+      }
+      #installerTool label {
+        display: grid;
+        gap: 0.25rem;
+      }
+      #installerTool select,
+      #installerTool input {
+        min-width: 0;
+        width: 100%;
+      }
+      #installerChecks {
+        display: grid;
+        gap: 0.5rem;
+        padding: 0.5rem 0;
+      }
+      #installerSheet {
+        box-sizing: border-box;
+        max-width: 70rem;
+        margin: 1.5rem auto;
+        padding: clamp(1rem, 3vw, 2rem);
+        color: #162831;
+        background: #fff;
+        overflow-wrap: anywhere;
+      }
+      #installerSheet .sheet-brand {
+        color: #496265;
+        font-weight: 700;
+      }
+      #installerSheet h1 {
+        font-size: clamp(1.25rem, 3vw, 1.75rem);
+        margin-block: 0.4rem;
+      }
+      #installerSheet h2 {
+        font-size: 1.1rem;
+      }
+      #installerSheet svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        margin-block: 0.5rem;
+      }
+      #installerSheet table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.9rem;
+      }
+      #installerSheet th,
+      #installerSheet td {
+        border-bottom: 1px solid #b5c3c4;
+        padding: 0.4em;
+        text-align: left;
+      }
+      #installerSheet .sheet-note {
+        border-top: 1px solid #849698;
+        padding-top: 0.5rem;
+      }
+      @media (max-width: 520px) {
+        #installerSheet table {
+          font-size: 0.74rem;
+        }
+        #installerSheet th,
+        #installerSheet td {
+          padding: 0.2em;
+        }
+      }
+      @page {
+        size: A4 landscape;
+        margin: 11mm;
+      }
+      @media print {
+        body.print-installer {
+          display: block;
+          height: auto;
+          overflow: visible;
+          color: #162831;
+          background: white;
+        }
+        body.print-installer > :not(#installerSheet) {
+          display: none !important;
+        }
+        body.print-installer #installerSheet {
+          display: block;
+          margin: 0;
+          padding: 0;
+          max-width: none;
+          font-size: 10pt;
+          line-height: 1.22;
+        }
+        #installerSheet h1 {
+          font-size: 17pt;
+          margin-block: 0.2em;
+        }
+        #installerSheet h2 {
+          font-size: 11pt;
+          margin: 0.5em 0 0.25em;
+        }
+        #installerSheet p {
+          margin: 0.3em 0;
+        }
+        #installerSheet svg {
+          height: 62mm;
+          width: 100%;
+          margin: 0;
+        }
+        #installerSheet table {
+          font-size: 9pt;
+        }
+        #installerSheet th,
+        #installerSheet td {
+          padding: 0.2em 0.35em;
+        }
+        #installerSheet ul {
+          margin-block: 0.3em;
+          display: grid;
+          grid-template-columns: repeat(2, 1fr);
+          gap: 0.15em 1em;
+        }
+        #installerSheet svg,
+        #installerSheet tr,
+        #installerSheet li {
+          break-inside: avoid;
+        }
+      }
     </style>
     <script type="importmap">
       {
@@ -1093,6 +1221,96 @@
           Ongedaan maken
         </button>
         <h3 id="partHeading" data-i18n="Onderdelen">Onderdelen</h3>
+        <details id="installerTool">
+          <summary data-i18n="Kastenrij centreren en montageblad">
+            Kastenrij centreren en montageblad
+          </summary>
+          <p
+            data-i18n="Selecteer een onderkast tegen de muur. Gebruik de vrije maten vanaf de linkerhoek, gezien vanuit de ruimte."
+          >
+            Selecteer een onderkast tegen de muur. Gebruik de vrije maten vanaf
+            de linkerhoek, gezien vanuit de ruimte.
+          </p>
+          <label for="fitWall"
+            ><span data-i18n="Muur">Muur</span>
+            <select id="fitWall">
+              <option value="back" data-i18n="Kamerwand achter">
+                Kamerwand achter
+              </option>
+              <option value="front" data-i18n="Kamerwand voor">
+                Kamerwand voor
+              </option>
+              <option value="left" data-i18n="Kamerwand links">
+                Kamerwand links
+              </option>
+              <option value="right" data-i18n="Kamerwand rechts">
+                Kamerwand rechts
+              </option>
+            </select>
+          </label>
+          <div class="row">
+            <label for="fitFrom"
+              ><span data-i18n="Begin vrij (mm)">Begin vrij (mm)</span>
+              <input id="fitFrom" type="number" step="1" min="0" />
+            </label>
+            <label for="fitTo"
+              ><span data-i18n="Einde vrij (mm)">Einde vrij (mm)</span>
+              <input id="fitTo" type="number" step="1" min="1" />
+            </label>
+          </div>
+          <label for="fitLeft"
+            ><span data-i18n="Passtuk links (mm), leeg = centreren"
+              >Passtuk links (mm), leeg = centreren</span
+            >
+            <input id="fitLeft" type="number" step="1" min="0" />
+          </label>
+          <button
+            type="button"
+            id="fitApply"
+            class="primary"
+            data-i18n="Rij passend maken"
+          >
+            Rij passend maken
+          </button>
+          <button
+            type="button"
+            id="fitReset"
+            data-i18n="Passend maken wissen"
+            hidden
+          >
+            Passend maken wissen
+          </button>
+          <button
+            type="button"
+            id="fitExample"
+            data-i18n="Probeer 3100 mm met vijf kasten"
+          >
+            Probeer 3100 mm met vijf kasten
+          </button>
+          <p id="fitStatus" class="notice" role="status"></p>
+          <details>
+            <summary data-i18n="Controle vóór montage">
+              Controle vóór montage
+            </summary>
+            <div id="installerChecks"></div>
+          </details>
+          <button
+            type="button"
+            id="sheetShow"
+            data-i18n="Bekijk montageblad"
+            disabled
+          >
+            Bekijk montageblad
+          </button>
+          <button
+            type="button"
+            id="sheetPrint"
+            data-i18n="Print of bewaar als PDF"
+            disabled
+          >
+            Print of bewaar als PDF
+          </button>
+        </details>
         <button type="button" id="partsCsv" data-i18n="Onderdelenlijst als CSV">
           Onderdelenlijst als CSV
         </button>
@@ -1112,6 +1330,7 @@
         </div>
       </aside>
     </main>
+    <article id="installerSheet" hidden aria-live="polite"></article>
     <script src="./i18n.js"></script>
     <script type="module" src="./studio.js"></script>
     <script src="./startup.js"></script>

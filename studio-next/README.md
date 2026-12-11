@@ -63,3 +63,23 @@ Rezultatul nu confirmă ventilația, balamalele, racordurile sau montajul.
 1. Fișe verificate și modele dedicate pentru coloane, nișe, aparate, accesorii și colțuri, cu spații de instalare separate; nu completa valori necunoscute. Un catalog complet de fabrică depinde de acces la date și de drepturile de utilizare.
 2. Goluri de ușă/geam, contur de cameră neregulat, treceri și mișcarea ușilor, îmbinări/decupaje parametrice și listă de piese verificabilă.
 3. Preview HTTPS separat, test Quest 3, remedierea problemelor reale, apoi plan de lansare cu revenire la versiunea stabilă.
+
+### Installer preview (straight base run)
+
+Select a straight set of touching bases against a wall, then open **Parts → Centre run and installer sheet**.
+Enter the limits of the measured clear span from the left-hand corner as viewed from inside, facing the wall.
+Leave the left filler blank for equal centring (an odd millimetre goes right), or enter an explicit left width.
+The synthetic example uses five 600 mm cabinets in 3,100 mm and does not include client data.
+The operation rejects collisions before changing any cabinets. A manual edit can invalidate the saved elevation.
+The two filler IDs are shared with the parts CSV; its filler depth is intentionally blank, not a cut size.
+The checklist is project-wide. No billing rule, wiring, door-swing clearance or manufacturing tolerance is inferred.
+The elevation shows this fitted base run only; it is not an elevation of the entire room.
+The optional `installer` block in the existing JSON format preserves limits, IDs and checklist status.
+Earlier Studio builds cannot import the new fitter piece type.
+
+References for document structure only: [Bruynzeel installation preparation](https://www.bruynzeelkeukens.nl/voorbereiding)
+and [public example showing separate elevation and installation sheets](https://www.nieuwbouw-denieuwedefensie.nl/media/uekgf4gn/dnd3b-recht-1-bnr-3-10-442-en-3-10-441-en-3-12-480.pdf#page=2).
+No source drawing, catalogue image or installation prescriptions are embedded.
+
+Acceptance: `node --test studio-next/tests/*.test.mjs`, and `python3 studio-next/tests/browser_installer.py` from repository root
+(Playwright/Chromium as for the smoke test). Set `INSTALLER_PDF` to an output path to inspect the synthetic print.
