@@ -1,5 +1,6 @@
 import {rotatePlan, rotatedExtent} from './geometry.js';
 import {validFixtures} from './fixtures.js';
+import {TRIMMED_CORNER_TYPE} from './corner-trim.js';
 
 // User-editable planning examples, not product specs or installation plans.
 const SINK = Object.freeze({type: 'base60', fixtures: Object.freeze({primary: 'sink-single', faucet: 'tap'})});
@@ -36,9 +37,9 @@ function appendRun(target, catalog, parts, start, side = false) {
   }
 }
 
-function lShape(catalog, reverse) {
-  const [width, , depth] = dimensions(catalog, 'corner90');
-  const units = [{type: 'corner90', x: width / 2, z: depth / 2, r: 0}];
+function lShape(catalog, reverse, type = 'corner90') {
+  const [width, , depth] = dimensions(catalog, type);
+  const units = [{type, x: width / 2, z: depth / 2, r: 0}];
   appendRun(units, catalog, reverse ? RETURN : REAR, width);
   appendRun(units, catalog, reverse ? REAR : RETURN, depth, true);
   return units;
@@ -110,10 +111,13 @@ function transform(units, room, rotation, shift, finish, startingId) {
 // candidates that hit openings or other project constraints before applying.
 export function starterCandidates(preset, room, catalog, finish, startingId = 0) {
   const name = typeof preset === 'string' ? preset.toLowerCase() : '';
-  if (!['straight', 'l'].includes(name) || !Number.isFinite(room?.w) || !Number.isFinite(room?.d)
+  const trimmed = name === 'l-fill-left' || name === 'l-fill-right';
+  const corner = trimmed ? TRIMMED_CORNER_TYPE : 'corner90';
+  if (!['straight', 'l'].includes(name) && !trimmed) return [];
+  if (!Number.isFinite(room?.w) || !Number.isFinite(room?.d)
       || room.w <= 0 || room.d <= 0 || !Number.isSafeInteger(startingId)
       || startingId < 0 || startingId > Number.MAX_SAFE_INTEGER - 8) return [];
-  const needs = [...STRAIGHT.map(a => a.type), 'hood60', ...(name === 'l' ? ['corner90'] : [])];
+  const needs = [...STRAIGHT.map(a => a.type), 'hood60', ...(name === 'straight' ? [] : [corner])];
   if (needs.some(type => !dimensions(catalog, type))) return [];
   if ([SINK, HOB].some(a => !validFixtures(a, dimensions(catalog, a.type), catalog[a.type][4]))) return [];
 
@@ -121,13 +125,19 @@ export function starterCandidates(preset, room, catalog, finish, startingId = 0)
   for (let rotation = 0; rotation < 4; rotation++) {
     const w = rotation % 2 ? room.d : room.w;
     const d = rotation % 2 ? room.w : room.d;
-    for (const reverse of [false, true]) {
-      const units = name === 'l' ? lShape(catalog, reverse) : [];
+    for (const reverse of trimmed ? [true, false] : [false, true]) {
+      const units = name === 'straight' ? [] : lShape(catalog, reverse, corner);
       if (name === 'straight') appendRun(units, catalog, reverse ? [...STRAIGHT].reverse() : STRAIGHT, 0);
       const {along, inward} = fitExtent(units, catalog);
       if (along > w + EPS || inward > d + EPS) continue;
-      const shifts = name === 'l' ? [0] : straightOffsets(room, rotation, w, along);
-      for (const shift of shifts) candidates.push(transform(units, room, rotation, shift, finish, startingId));
+      const shifts = name === 'straight' ? straightOffsets(room, rotation, w, along) : [0];
+      for (const shift of shifts) {
+        const layout = transform(units, room, rotation, shift, finish, startingId);
+        // Reflection reverses headings; for the equal-arm L, it also swaps the arms.
+        candidates.push(name === 'l-fill-right' ? layout.map(a => ({
+          ...a, x:-a.x, r: (4+(a.type === corner ? 3 : 0)-a.r)%4, hinge:'right',
+        })) : layout);
+      }
     }
   }
   return candidates;

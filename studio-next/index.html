@@ -735,6 +735,18 @@
             <option value="L" data-i18n="Keuken in L-vorm">
               Keuken in L-vorm
             </option>
+            <option
+              value="L-fill-left"
+              data-i18n="L met passtukken, hoek links"
+            >
+              L met passtukken, hoek links
+            </option>
+            <option
+              value="L-fill-right"
+              data-i18n="L met passtukken, hoek rechts"
+            >
+              L met passtukken, hoek rechts
+            </option>
             <option value="straight" data-i18n="Keuken langs één wand">
               Keuken langs één wand
             </option>
@@ -1182,6 +1194,35 @@
             data-i18n="Past in de tekening; controleer werkelijke inbouw en aansluitingen."
           >
             Past in de tekening; controleer werkelijke inbouw en aansluitingen.
+          </p>
+        </section>
+        <section id="cornerTrimTool" class="kit-tools" hidden>
+          <h3 data-i18n="Hoekpasstukken">Hoekpasstukken</h3>
+          <div class="field">
+            <label for="cornerA" data-i18n="Passtuk A (mm)"
+              >Passtuk A (mm)</label
+            >
+            <input id="cornerA" type="number" step="1" min="25" />
+          </div>
+          <div class="field">
+            <label for="cornerB" data-i18n="Passtuk B (mm)"
+              >Passtuk B (mm)</label
+            >
+            <input id="cornerB" type="number" step="1" min="25" />
+          </div>
+          <button
+            type="button"
+            id="cornerApply"
+            data-i18n="Hoekpasstukken opslaan"
+          >
+            Hoekpasstukken opslaan
+          </button>
+          <p
+            class="notice"
+            data-i18n="Voorbeeldmaten. Meet beide zijden op locatie en controleer de vrije deurslag."
+          >
+            Voorbeeldmaten. Meet beide zijden op locatie en controleer de vrije
+            deurslag.
           </p>
         </section>
         <section id="appliancePlinthField" class="kit-tools" hidden>

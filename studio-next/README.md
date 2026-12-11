@@ -94,3 +94,15 @@ End extensions align to a touching compatible run at the same plinth height; a r
 Tall cabinets get a plinth independently of countertop generation. This does not model door sweep,
 ventilation openings, or particular appliance installation dimensions. Follow the actual cabinet/appliance
 installation drawings, not the sketch, before fitting. Browser regression: `python3 studio-next/tests/browser_plinth.py`.
+
+### Inner L-corner with trim panels
+
+The generic catalog includes **Binnenhoek met passtukken**, and the two corresponding L examples
+mirror the position and turn of cabinets in opposing corners. The inside notch remains open for
+the room. Two perpendicular filler faces meet at the inside turn; the 3D carcass envelope, worktop
+and plinth retain the existing collision/union geometry. The two widths are editable integers in
+millimetres and are exported as child rows A and B. The initial 50 mm values are illustrative,
+not taken from a photograph or a manufacturer's drawing. Thickness is visual only, omitted from
+the CSV. This does not certify door or handle swing, identify internal corner hardware, or replace
+site-measured dimensions. No client images or drawings are bundled.
+Acceptance: `python3 studio-next/tests/browser_corner.py` (same Playwright setup as above).

@@ -1,5 +1,22 @@
 (() => {
   const ro = {
+      "L met passtukken, hoek links":
+        "Bucătărie în L cu completări, colț la stânga",
+      "L met passtukken, hoek rechts":
+        "Bucătărie în L cu completări, colț la dreapta",
+      "Binnenhoek met passtukken": "Colț interior cu panouri de completare",
+      Hoekpasstukken: "Panouri de completare la colț",
+      Hoekpasstuk: "Panou de colț",
+      "Passtuk A (mm)": "Panou A (mm)",
+      "Passtuk B (mm)": "Panou B (mm)",
+      "Hoekpasstukken opslaan": "Salvează panourile de colț",
+      "Voorbeeldmaten. Meet beide zijden op locatie en controleer de vrije deurslag.":
+        "Cote de exemplu. Măsoară ambele laturi la fața locului și verifică deschiderea ușilor.",
+      "Passtukken passen niet bij deze hoekmaat.":
+        "Panourile nu încap în colț la aceste cote.",
+      "Passtukken van de binnenhoek aangepast.":
+        "Panourile de colț au fost ajustate.",
+
       "Plint bij inbouwapparaat": "Plintă pentru aparat încorporat",
       "Laat uit voor vrijstaande apparaten. Controleer inbouw en ventilatie bij de fabrikant.":
         "Lasă debifat pentru aparate independente. Verifică montajul și ventilația în instrucțiunile producătorului.",

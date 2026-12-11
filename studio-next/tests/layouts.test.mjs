@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {starterCandidates} from '../layouts.js';
-import {footprintsOverlap, itemFootprints, rotatedExtent, verticalOverlap} from '../geometry.js';
+import {footprintsOverlap, itemFootprints, rotatedExtent, tiles, verticalOverlap} from '../geometry.js';
 import {fixtureCutout, validFixtures} from '../fixtures.js';
 import {buildSurfaces} from '../surfaces.js';
 import {openingBlocker} from '../openings.js';
@@ -15,6 +15,7 @@ const catalog = {
   fridge60: c(0.6, 1.9, 0.6, 'fridge'),
   hood60: c(0.6, 0.65, 0.48, 'wallHood'),
   corner90: c(0.9, 0.72, 0.9, 'corner'),
+  cornerInset90: c(0.9, 0.72, 0.9, 'corner'),
 };
 const dims = a => catalog[a.type].slice(1, 4);
 const kind = a => catalog[a.type][4];
@@ -108,4 +109,36 @@ test('too-small room, invalid preset, malformed entries and undersized fixtures 
   assert.deepEqual(starterCandidates('U', room, catalog), []);
   assert.deepEqual(starterCandidates('L', room, {...catalog, hood60: undefined}), []);
   assert.deepEqual(starterCandidates('straight', room, {...catalog, base60: c(0.42, 0.72, 0.56, 'door')}), []);
+});
+
+test('both trimmed L options mirror the actual footprint and keep fixtures on matching runs', () => {
+  const left=starterCandidates('L-fill-left',room,catalog);
+  const right=starterCandidates('L-fill-right',room,catalog);
+  assert.equal(left.length,8);
+  assert.equal(right.length,8);
+  assert.equal(left[0].find(a=>a.fixtures?.primary==='sink-single').r,1);
+  assert.equal(right[0].find(a=>a.fixtures?.primary==='sink-single').r,3);
+  assert.equal(left[0].find(a=>a.fixtures?.primary==='hob').r,0);
+  assert.equal(right[0].find(a=>a.fixtures?.primary==='hob').r,0);
+  const members=(p,reflect=false)=>p.map(a=>[a.type,...tiles(footprints(a).map(f=>{
+    const x=reflect?-f.x:f.x,z=f.z,mm=Math.round;
+    return {x0:mm((x-f.w/2)*1000),x1:mm((x+f.w/2)*1000),
+      z0:mm((z-f.d/2)*1000),z1:mm((z+f.d/2)*1000)};
+  }))]);
+  for (let i=0;i<8;i++) {
+    validatePlan(left[i],room);
+    validatePlan(right[i],room);
+    const original=left[i], mirrored=right[i];
+    assert.equal(original[0].type,'cornerInset90');
+    assert.deepEqual(members(mirrored),members(original,true));
+    const surfaces = (plan) => {
+      const area={worktop:0,plinth:0};
+      buildSurfaces(plan,dims,catalog,{oak:'#a80'},(...a)=>{
+        const b=a[7].boundsMm;
+        area[a[7].kind]+=(b.x1-b.x0)*(b.z1-b.z0);
+      });
+      return area;
+    };
+    assert.deepEqual(surfaces(original),surfaces(mirrored));
+  }
 });

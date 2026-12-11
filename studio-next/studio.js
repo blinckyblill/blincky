@@ -1,4 +1,10 @@
 import * as T from "three";
+import {
+  cornerTrim,
+  validCornerTrim,
+  cornerTrimFaces,
+  TRIMMED_CORNER_TYPE,
+} from "./corner-trim.js";
 import { wallRun, fitWall, describeWall, validInstaller } from "./installer.js";
 import { renderChecks, renderInstallerSheet } from "./installer-ui.js";
 import {
@@ -232,6 +238,13 @@ const catalog = {
   tall60: ["Hoge kast 60", 0.6, 2.1, 0.56, "tall"],
   island90: ["Eilandkast 90", 0.9, 0.72, 0.56, "draw"],
   corner90: ["Hoekkast L 90", 0.9, 0.72, 0.9, "corner"],
+  [TRIMMED_CORNER_TYPE]: [
+    "Binnenhoek met passtukken",
+    0.9,
+    0.72,
+    0.9,
+    "corner",
+  ],
   blind110: ["Blinde hoekkast 110", 1.1, 0.72, 0.56, "blind"],
   fitFiller: ["Passtuk wandrij", 0.05, 0.72, 0.56, "filler"],
   fill5: ["Passtuk 5", 0.05, 0.72, 0.56, "filler"],
@@ -869,6 +882,11 @@ function setSize(sz) {
     return;
   }
   const next = { ...a, size: sz };
+  if (!validCornerTrim(next, sz)) {
+    msg("Passtukken passen niet bij deze hoekmaat.");
+    updateUI();
+    return;
+  }
   if (!validFixtures(next, sz, catalog[next.type][4])) {
     msg("Het element past niet op deze maat.");
     updateUI();
@@ -1114,6 +1132,32 @@ function cabinet(a) {
     const leg = cornerLeg(a);
     for (const [x, z, width, depth] of footprintParts(w, d, kind, leg))
       box(g, width, h, depth, x, h / 2, z, "#ded9ce");
+    const trim = cornerTrim(a, [w, h, d]);
+    if (trim) {
+      const faces = cornerTrimFaces(trim, [w, h, d]);
+      for (const [part, p] of Object.entries(faces)) {
+        const door = part.startsWith("door");
+        const plate = box(
+          g,
+          p.w,
+          door ? h - 0.008 : h,
+          p.d,
+          p.x,
+          h / 2,
+          p.z,
+          a.color,
+        );
+        plate.userData.cornerPart = part;
+        if (door) {
+          const hinge = new T.Group();
+          hinge.position.set(p.x, h * 0.75, p.z);
+          hinge.rotation.y = (p.turn * Math.PI) / 2;
+          g.add(hinge);
+          handle(hinge, 0, 0, 0.011, p.span, a.handle);
+        }
+      }
+      return g;
+    }
     if (w - leg <= 0.006 || d - leg <= 0.006) return g;
     box(
       g,
@@ -1707,6 +1751,12 @@ function updateUI() {
   renderCatalogDetails(a);
   renderPositionTools(a);
   renderNicheTools(a);
+  const trim = a && cornerTrim(a, dimensions(a));
+  $("cornerTrimTool").hidden = !trim;
+  if (trim) {
+    $("cornerA").value = Math.round(trim.a * 1000);
+    $("cornerB").value = Math.round(trim.b * 1000);
+  }
   $("appliancePlinthField").hidden = !a || !applianceToeKickChoice(a.type);
   $("appliancePlinth").checked = !!a && applianceToeKick(a);
   renderExtraParts();
@@ -2090,6 +2140,8 @@ function validate(s) {
       throw Error("Ongeldige apparaatplint.");
     if (a.size !== undefined && !validDimensions(a, a.size))
       throw Error("Ongeldige kastmaat.");
+    if (!validCornerTrim(a, dimensions(a)))
+      throw Error("Passtukken passen niet bij deze hoekmaat.");
     if (
       a.mount !== undefined &&
       (!mountable(a) ||
@@ -3821,6 +3873,21 @@ function wireLayoutTools() {
     b.onclick = () => goToStep(b.dataset.studioStep);
   }
 
+  $("cornerApply").onclick = () => {
+    const a = selectedItem();
+    if (a?.type !== TRIMMED_CORNER_TYPE) return;
+    const cornerTrim = {
+      a: $("cornerA").valueAsNumber,
+      b: $("cornerB").valueAsNumber,
+    };
+    if (!validCornerTrim({ ...a, cornerTrim }, dimensions(a))) {
+      msg("Passtukken passen niet bij deze hoekmaat.");
+      return;
+    }
+    a.cornerTrim = cornerTrim;
+    rebuild();
+    msg("Passtukken van de binnenhoek aangepast.");
+  };
   $("appliancePlinth").onchange = (e) => {
     const a = selectedItem();
     if (!a || !applianceToeKickChoice(a.type)) return;
@@ -4160,6 +4227,18 @@ function exportParts() {
     const size = dimensions(a).map(fmt);
     if (a.type === "fitFiller") size[2] = ""; // No fabricated depth in a parts export.
     rows.push([a.id, catalogLabel(a.type), ...size, 1]);
+    const trim = cornerTrim(a, dimensions(a));
+    if (trim) {
+      for (const side of ["a", "b"])
+        rows.push([
+          String(a.id) + "-" + side.toUpperCase(),
+          t("Hoekpasstuk") + " " + side.toUpperCase(),
+          fmt(trim[side]),
+          fmt(trim.height),
+          "",
+          1,
+        ]);
+    }
     for (const id of Object.values(a.fixtures ?? {})) {
       const f = FIXTURES[id];
       if (f)
