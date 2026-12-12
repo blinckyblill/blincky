@@ -61,6 +61,8 @@ export const FAMILIES = {
   'panel-island': { cat: 'overig', layer: 'base', short: 'EI', widths: [600, 900, 1200, 1800, 2400], def: 1200, layout: 'filler', depth: 20, noTop: true },
   'wall-chimney': { cat: 'apparaat', layer: 'wall', short: 'SK', widths: [600, 900, 1000], def: 900, layout: 'chimney', h: 720, depth: 480, fixtures: ['chimney'] },
   'base-washer': { cat: 'apparaat', layer: 'base', short: 'WM', widths: [600], def: 600, layout: 'washer' },
+  'tall-fridge-oven': { cat: 'apparaat', layer: 'tall', short: 'KF', widths: [600], def: 600, layout: 'fridge-oven' },
+  'ceiling-panel': { cat: 'overig', layer: 'ceiling', short: 'PC', widths: [300, 400, 500, 600, 800, 900, 1200], def: 600, layout: 'soffit', depth: 560, options: ['vent', 'plain'] },
 };
 
 export function famOf(item) { return FAMILIES[item.f]; }
@@ -70,6 +72,11 @@ export function dims(item, s) {
   const F = FAMILIES[item.f];
   if (F.layer === 'base') return { w: item.w, h: CARCASS_H, d: F.square ? item.w : (F.depth || BASE_D), y: s.plinth };
   if (F.layer === 'tall') return { w: item.w, h: s.wallTop - s.plinth, d: F.depth || TALL_D, y: s.plinth };
+  if (F.layer === 'ceiling') {
+    const roomH = s.roomH || 2600;
+    const h = Math.max(40, roomH - s.wallTop);
+    return { w: item.w, h, d: F.depth || TALL_D, y: s.wallTop };
+  }
   const h = F.h || 720;
   return { w: item.w, h, d: F.square ? item.w : (F.depth || WALL_D), y: s.wallTop - h };
 }
@@ -132,6 +139,18 @@ export function frontsFor(item, s) {
     case 'wine': out.push({ x: 0, y: 0, w, h, kind: 'wine', handle: 'none' }); break;
     case 'chimney': out.push({ x: g / 2, y: g / 2, w: w - g, h: h * 0.45 - g, kind: 'panel', handle: 'none' }); break;
     case 'washer': out.push({ x: g / 2, y: g / 2, w: w - g, h: h - g, kind: 'washer', handle: 'top' }); break;
+    case 'fridge-oven': {
+      const oven = 595, topWant = 480;
+      let fridge = h - oven - topWant;
+      if (fridge < 880) fridge = Math.max(700, h - oven - 320);
+      const top = h - fridge - oven;
+      const side = hinge === 'L' ? 'right' : 'left';
+      out.push({ x: g / 2, y: g / 2, w: w - g, h: fridge - g, kind: 'door', handle: side + '-top' });
+      out.push({ x: g / 2, y: fridge + g / 2, w: w - g, h: oven - g, kind: 'oven', handle: 'none' });
+      out.push({ x: g / 2, y: fridge + oven + g / 2, w: w - g, h: top - g, kind: 'door', handle: side + '-bottom' });
+      break;
+    }
+    case 'soffit': out.push({ x: 0, y: 0, w, h, kind: 'soffit', handle: 'none' }); break;
   }
   return out;
 }

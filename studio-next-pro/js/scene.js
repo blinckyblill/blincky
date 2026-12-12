@@ -2,8 +2,8 @@ import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { FAMILIES, dims, frontsFor, FRONT_COLORS, WORKTOPS, WALL_COLORS, FRONT_T } from './catalog.js?v=5';
-import { runGeom, activeRuns, worktops, roomGeom } from './model.js?v=5';
+import { FAMILIES, dims, frontsFor, FRONT_COLORS, WORKTOPS, WALL_COLORS, FRONT_T } from './catalog.js?v=6';
+import { runGeom, activeRuns, worktops, roomGeom } from './model.js?v=6';
 
 const MM = 0.001;
 // ---------- procedurele texturen ----------
@@ -117,11 +117,18 @@ export function createScene(host) {
     box(w - 2 * t, t, dp, cm, w / 2, t / 2, dp / 2, inner); box(w - 2 * t, t, dp, cm, w / 2, h - t / 2, dp / 2, inner);
     box(w - 2 * t, h - 2 * t, 0.008, M.inner, w / 2, h / 2, 0.004, inner, false);
     if (isOpen) { for (let k = 1; k < (h > 0.5 ? 3 : 2); k++) box(w - 2 * t, t, dp - 0.02, fm, w / 2, h * k / (h > 0.5 ? 3 : 2), dp / 2, inner); }
-    if (F.layer !== 'wall' && dp > 0.08) box(w - 0.004, s.plinth * MM, 0.016, M.plinth, w / 2, -s.plinth * MM / 2, dp - 0.05, inner, false);
+    if ((F.layer === 'base' || F.layer === 'tall') && dp > 0.08) box(w - 0.004, s.plinth * MM, 0.016, M.plinth, w / 2, -s.plinth * MM / 2, dp - 0.05, inner, false);
     const zf = dp + FRONT_T * MM / 2;
     for (const f of frontsFor(it, s)) {
       if (f.kind === 'open' || f.kind === 'shelf') continue;
       const X = f.x * MM, Y = f.y * MM, W = f.w * MM, H = f.h * MM;
+      if (f.kind === 'soffit') {
+        box(W, H, FRONT_T * MM, fm, X + W / 2, Y + H / 2, zf, inner);
+        if (it.interior !== 'plain') {
+          for (let k = 0; k < 6; k++) box(Math.max(0.05, W * 0.62), 0.006, 0.008, M.plinth, X + W / 2, Y + H * 0.25 + k * 0.016, dp + FRONT_T * MM + 0.004, inner, false);
+        }
+        continue;
+      }
       if (f.kind === 'glass') {
         box(W, 0.02, FRONT_T * MM, fm, X + W / 2, Y + 0.01, zf, inner, false);
         box(W, 0.02, FRONT_T * MM, fm, X + W / 2, Y + H - 0.01, zf, inner, false);
@@ -225,11 +232,12 @@ export function createScene(host) {
     const floor = new T.Mesh(new T.ShapeGeometry(shape), new T.MeshStandardMaterial({ map: ft, roughness: fk === 'tiles' ? 0.5 : 0.75, side: T.DoubleSide }));
     floor.rotation.x = Math.PI / 2; floor.receiveShadow = true; floor.userData.floor = true; room.add(floor);
     const wm = new T.MeshStandardMaterial({ color: WALL_COLORS[s.wall], roughness: 0.95, side: T.DoubleSide });
+    const openWall = new T.MeshStandardMaterial({ color: WALL_COLORS[s.wall], roughness: 0.95, transparent: true, opacity: 0.18, depthWrite: false, side: T.DoubleSide });
     let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
     for (const w of geom) {
       for (const p of [w.a, w.b]) { minX = Math.min(minX, p[0]); minZ = Math.min(minZ, p[1]); maxX = Math.max(maxX, p[0]); maxZ = Math.max(maxZ, p[1]); }
       const len = Math.max(0.05, w.len * MM);
-      const m = new T.Mesh(new T.PlaneGeometry(len, hh), wm);
+      const m = new T.Mesh(new T.PlaneGeometry(len, hh), w.cabs ? wm : openWall);
       const mid = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2];
       m.position.set(mid[0] * MM, hh / 2, mid[1] * MM);
       m.rotation.y = Math.atan2(w.n[0], w.n[1]);

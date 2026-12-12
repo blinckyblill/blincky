@@ -47,6 +47,7 @@ fieldset{border:1px solid var(--line);border-radius:var(--r);padding:8px 12px;di
 .si-recht::after{left:0;right:0;top:0;height:9px}.si-L::after{left:0;top:0;width:9px;bottom:0;box-shadow:35px 0 0 -0px transparent}.si-L{border-top:9px solid var(--acc)}
 .si-U{border-top:9px solid var(--acc);border-left:9px solid var(--acc);border-right:9px solid var(--acc)}.si-U::after,.si-L::after{display:none}
 .si-eiland{border-top:9px solid var(--acc)}.si-eiland::after{left:10px;right:10px;top:13px;height:8px}.si-leeg::after{display:none}
+.si-raam{border-top:9px solid var(--acc);border-left:9px solid var(--acc)}.si-raam::after{display:none}
 .runrow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:12px 0 10px;flex-wrap:wrap}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 11px;font-size:12px;font-weight:600;cursor:pointer}.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .catalog{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}

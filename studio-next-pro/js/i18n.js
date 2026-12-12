@@ -59,6 +59,7 @@ const ROWS = {
   'starter.U': { nl: 'Keuken in U-vorm', en: 'U-shaped kitchen', ro: 'Bucătărie în formă de U' },
   'starter.eiland': { nl: 'Keuken met kookeiland', en: 'Kitchen with island', ro: 'Bucătărie cu insulă' },
   'starter.leeg': { nl: 'Leeg beginnen', en: 'Start empty', ro: 'Începe gol' },
+  'starter.raam': { nl: 'Keuken met raam', en: 'Kitchen with window', ro: 'Bucătărie cu fereastră' },
 
   'run.A': { nl: 'Achterwand', en: 'Back wall', ro: 'Peretele din spate' },
   'run.B': { nl: 'Linkerwand', en: 'Left wall', ro: 'Peretele din stânga' },
@@ -124,6 +125,8 @@ const ROWS = {
   'fam.panel-island': { nl: 'Achterpaneel kookeiland', en: 'Island back panel', ro: 'Panou spate insulă' },
   'fam.wall-chimney': { nl: 'Schouwkap', en: 'Chimney hood', ro: 'Hotă decorativă' },
   'fam.base-washer': { nl: 'Nis voor wasmachine', en: 'Washing-machine niche', ro: 'Nișă pentru mașină de spălat' },
+  'fam.tall-fridge-oven': { nl: 'Hoge kast met koelkast onder en oven boven', en: 'Tall cabinet with fridge below and oven above', ro: 'Coloană cu frigider jos și cuptor sus' },
+  'fam.ceiling-panel': { nl: 'Passtuk plafond', en: 'Ceiling closing panel', ro: 'Panou de închidere până la tavan' },
 
   'prop.empty': {
     nl: 'Klik op een kast in 3D of in de plattegrond om hem aan te passen. Sleep om te verplaatsen; kasten klikken vanzelf tegen elkaar en tegen de wand.',
@@ -140,6 +143,8 @@ const ROWS = {
   'prop.interior': { nl: 'Inrichting hoek', en: 'Corner interior', ro: 'Interior colț' },
   'opt.plateau': { nl: 'Draaiplateaus', en: 'Swivel shelves', ro: 'Polițe rotative' },
   'opt.shelf': { nl: 'Legplank', en: 'Fixed shelf', ro: 'Poliță fixă' },
+  'opt.vent': { nl: 'Met ventilatierooster', en: 'With ventilation grille', ro: 'Cu grilă de ventilație' },
+  'opt.plain': { nl: 'Gesloten', en: 'Plain', ro: 'Închis' },
   'prop.left': { nl: '10 mm naar links', en: '10 mm to the left', ro: '10 mm la stânga' },
   'prop.right': { nl: '10 mm naar rechts', en: '10 mm to the right', ro: '10 mm la dreapta' },
   'prop.dup': { nl: 'Dupliceren', en: 'Duplicate', ro: 'Duplică' },

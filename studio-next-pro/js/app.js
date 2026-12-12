@@ -1,7 +1,7 @@
-import { FAMILIES, CATEGORIES, dims, frontsFor, FRONT_COLORS, FRONT_STYLES, HANDLES, WORKTOPS, WALL_COLORS, FLOORS } from './catalog.js?v=5';
-import { starter, STARTERS, activeRuns, runGeom, resolvePos, firstFree, issues, add, worktops, encode, decode, setWallLen, setWallAngle, applyShape, addWall, roomGeom } from './model.js?v=5';
-import { planSVG, elevationSVG, esc } from './plan.js?v=5';
-import { t, initLang, setLang, onLang, getLang, locale } from './i18n.js?v=5';
+import { FAMILIES, CATEGORIES, dims, frontsFor, FRONT_COLORS, FRONT_STYLES, HANDLES, WORKTOPS, WALL_COLORS, FLOORS } from './catalog.js?v=6';
+import { starter, STARTERS, activeRuns, runGeom, resolvePos, firstFree, issues, add, worktops, encode, decode, setWallLen, setWallAngle, applyShape, addWall, roomGeom } from './model.js?v=6';
+import { planSVG, elevationSVG, esc } from './plan.js?v=6';
+import { t, initLang, setLang, onLang, getLang, locale } from './i18n.js?v=6';
 
 initLang();
 
@@ -106,7 +106,7 @@ function renderProps() {
   const it = cur(); const P = $('#props');
   if (!it) { P.innerHTML = '<p class="muted">' + esc(t('prop.empty')) + '</p>'; return; }
   const F = FAMILIES[it.f];
-  const hasHinge = /door|sink|fridge|tall|blind|corner|glass|drawer-door|cooler|oven-one/.test(F.layout) && (it.w < 800 || F.layer === 'tall' || F.layout === 'blind' || F.layout === 'corner-base');
+  const hasHinge = /door|sink|fridge|tall|blind|corner|glass|drawer-door|cooler|oven-one|fridge-oven/.test(F.layout) && (it.w < 800 || F.layer === 'tall' || F.layout === 'blind' || F.layout === 'corner-base');
   const hasInterior = Array.isArray(F.options);
   P.innerHTML = '<div class="pt">' + thumb(it.f, it.w) + '<div><b>' + esc(t('fam.' + it.f)) + '</b><small>' + F.short + '-' + it.w / 10 + ' · ' + it.w + ' × ' + dims(it, st.s).h + ' × ' + dims(it, st.s).d + ' mm</small></div></div>' +
     '<label>' + esc(t('prop.width')) + '<select id="pw">' + (F.free && !F.widths.includes(it.w) ? F.widths.concat(it.w) : F.widths).map(w => '<option value="' + w + '"' + (w === it.w ? ' selected' : '') + '>' + (F.free ? w + ' mm' : w / 10 + ' cm') + '</option>').join('') + '</select></label>' +
@@ -348,7 +348,7 @@ function load() {
 load();
 (async () => {
   try {
-    const { createScene } = await import('./scene.js?v=5');
+    const { createScene } = await import('./scene.js?v=6');
     scene3d = createScene($('#stage'));
   } catch (e) { console.warn('3D niet beschikbaar', e); scene3d = null; }
   if (!scene3d) { $('#no3d').hidden = false; setView('plan'); render(false); return; }
@@ -358,7 +358,7 @@ load();
   scene3d.hooks.onDragEnd = () => { if (dragSnap) { undo.push(dragSnap); redo.length = 0; dragSnap = null; afterChange(); } };
   render(true);
   try {
-    const { setupXR, xrSupport, scanRoom } = await import('./xr.js?v=5');
+    const { setupXR, xrSupport, scanRoom } = await import('./xr.js?v=6');
     xr = setupXR(scene3d, () => st, toast);
     const sup = await xrSupport();
     const b = $('#xrBtn'); b.hidden = false;

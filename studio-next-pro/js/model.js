@@ -1,5 +1,5 @@
-import { FAMILIES, dims } from './catalog.js?v=5';
-import { ensureRoom, layoutWalls, setWallLen, setWallAngle, applyShape, addWall, blocksZones } from './room.js?v=5';
+import { FAMILIES, dims } from './catalog.js?v=6';
+import { ensureRoom, layoutWalls, setWallLen, setWallAngle, applyShape, addWall, blocksZones } from './room.js?v=6';
 
 export function defaultState() {
   return {
@@ -34,7 +34,7 @@ function openingBlocks(st, it) {
   return (st.room.openings || []).filter(op => op.wall === it.r && blocksZones(op).some(z => zones.includes(z))).map(op => [op.p, op.p + op.w]);
 }
 // bezette verticale zones
-export const zonesOf = layer => layer === 'base' ? ['floor'] : layer === 'wall' ? ['upper'] : ['floor', 'upper'];
+export const zonesOf = layer => layer === 'base' ? ['floor'] : layer === 'wall' ? ['upper'] : layer === 'ceiling' ? ['ceiling'] : ['floor', 'upper'];
 const shareZone = (a, b) => zonesOf(FAMILIES[a.f].layer).some(z => zonesOf(FAMILIES[b.f].layer).includes(z));
 
 // rechthoek in plattegrond (mm): [x0,z0,x1,z1]
@@ -69,7 +69,7 @@ export function firstFree(st, it) {
       if (o.r !== 'A' || !shareZone(o, it)) continue;
       const d = dims(o, st.s).d;
       const hit = it.r === 'B' ? o.p < d + 30 : o.p + o.w > st.room.W - d - 30;
-      if (hit) start = Math.max(start, d);
+      if (hit) start = Math.max(start, d + 20);
     }
   }
   let q = start;
@@ -128,6 +128,27 @@ export const STARTERS = {
     p = 0; ['base-drawers:600', 'base-hob:900', 'base-pan:900'].forEach(x => { const [f, w] = x.split(':'); add(st, f, 'I', +w, p); p += +w; });
   } },
   leeg: { build(st) { st.room.walls = { A: true, B: true, C: true }; } },
+  raam: { build(st) {
+    st.room.walls = { A: true, B: true, C: false }; st.room.island.on = false;
+    st.room.W = 4200; st.room.D = 3200; st.room.H = 2600;
+    st.s.wallTop = 2200; st.s.plinth = 100;
+    st.room.openings = [{ id: 'win1', wall: 'A', kind: 'window', p: 1400, w: 1000, h: 1000, sill: 950, d: 120 }];
+    const put = (f, w, p, r = 'A', extra) => add(st, f, r, w, p, extra);
+    put('base-blind', 1100, 0, 'A', { hinge: 'L' });
+    put('filler', 20, 1100);
+    put('base-sink', 800, 1120);
+    put('base-door', 600, 1920);
+    put('base-door', 500, 2520);
+    put('tall-fridge-oven', 600, 3120, 'A', { hinge: 'L' });
+    put('ceiling-panel', 600, 3120, 'A', { interior: 'vent' });
+    put('wall-door', 600, 800);
+    put('wall-door', 600, 2500);
+    put('base-hob', 800, 600, 'B');
+    put('base-drawers', 600, 1400, 'B');
+    put('base-door', 600, 2000, 'B');
+    put('wall-door', 600, 700, 'B');
+    put('wall-door', 800, 1400, 'B');
+  } },
 };
 
 export function starter(key) { const st = defaultState(); STARTERS[key].build(st); return st; }

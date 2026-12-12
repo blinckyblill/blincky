@@ -104,6 +104,7 @@ export function ensureRoom(st) {
     if (w) r.walls[id] = !!w.cabs;
   }
   r._geom = geom;
+  if (st.s) st.s.roomH = r.H || 2600;
   return geom;
 }
 
