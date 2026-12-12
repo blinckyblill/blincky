@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Keukenplanner 3D | BlinckyBill Keukens</title>
+<meta name="description" content="Ontwerp je keuken in 3D, bekijk hem op ware grootte in VR of AR en vraag vrijblijvend een offerte aan bij BlinckyBill Keukens.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1f1d1a">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./app.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><b>BlinckyBill</b><span>Keukenplanner 3D</span></a>
+  <div class="tools">
+    <button id="undo" class="ib" title="Ongedaan maken (Ctrl+Z)" aria-label="Ongedaan maken">↶</button>
+    <button id="redo" class="ib" title="Opnieuw (Ctrl+Y)" aria-label="Opnieuw">↷</button>
+    <span class="sep"></span>
+    <button id="newBtn" class="btn ghost hide-s">Nieuw</button>
+    <button id="loadBtn" class="btn ghost hide-s">Openen</button>
+    <button id="saveBtn" class="btn ghost">Opslaan</button>
+    <button id="shareBtn" class="btn ghost">Delen</button>
+    <button id="pdfBtn" class="btn ghost hide-s">PDF</button>
+    <a class="btn primary" href="/contact.html">Offerte aanvragen</a>
+  </div>
+</header>
+
+<main class="app">
+  <section class="viewport">
+    <div id="stage"></div>
+    <div id="plan" hidden></div>
+    <div id="no3d" class="no3d" hidden>3D is op dit apparaat niet beschikbaar. Je kunt gewoon verder ontwerpen in de plattegrond.</div>
+    <div class="vtop">
+      <div id="views" class="segs">
+        <button class="vbtn on" data-view="3d">3D</button>
+        <button class="vbtn" data-view="front">Vooraanzicht</button>
+        <button class="vbtn" data-view="plan">Plattegrond</button>
+      </div>
+      <button id="xrBtn" class="btn xr" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-4l-2-3h-2l-2 3H5a2 2 0 0 1-2-2zm4 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4m10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4"/></svg><span>Bekijk in VR/AR</span></button>
+    </div>
+    <div id="issues" class="issues" hidden></div>
+    <div class="vbot"><label class="tg"><input id="dimsT" type="checkbox" checked> Maten</label><span id="count" class="muted"></span></div>
+  </section>
+
+  <aside class="panel">
+    <nav id="steps" class="steps">
+      <button class="step" data-step="1"><i>1</i>Ruimte</button>
+      <button class="step on" data-step="2"><i>2</i>Kasten</button>
+      <button class="step" data-step="3"><i>3</i>Afwerking</button>
+      <button class="step" data-step="4"><i>4</i>Overzicht</button>
+    </nav>
+
+    <div class="pane" data-pane="1" hidden>
+      <h2>Begin met een indeling</h2>
+      <div id="starters" class="starters"></div>
+      <h2>Afmetingen ruimte</h2>
+      <form id="roomForm" onsubmit="return false">
+        <div class="grid3">
+          <label>Breedte<input id="rW" type="number" step="10" inputmode="numeric"><em>mm</em></label>
+          <label>Diepte<input id="rD" type="number" step="10" inputmode="numeric"><em>mm</em></label>
+          <label>Hoogte<input id="rH" type="number" step="10" inputmode="numeric"><em>mm</em></label>
+        </div>
+        <fieldset><legend>Kasten tegen</legend>
+          <label class="ck"><input id="wA" type="checkbox"> Achterwand</label>
+          <label class="ck"><input id="wB" type="checkbox"> Linkerwand</label>
+          <label class="ck"><input id="wC" type="checkbox"> Rechterwand</label>
+          <label class="ck"><input id="isOn" type="checkbox"> Kookeiland</label>
+        </fieldset>
+        <div id="islandFields" class="grid3">
+          <label>Eiland lengte<input id="isLen" type="number" step="10"><em>mm</em></label>
+          <label>Vanaf achterwand<input id="isZ" type="number" step="10"><em>mm</em></label>
+          <label>Vanaf links<input id="isX" type="number" step="10"><em>mm</em></label>
+        </div>
+        <h2>Hoogtes</h2>
+        <div class="grid3">
+          <label>Plint<input id="sPl" type="number" step="5"><em>mm</em></label>
+          <label>Bovenlijn<input id="sTop" type="number" step="10"><em>mm</em></label>
+          <label>Werkblad<input id="sWt" type="number" step="1"><em>mm</em></label>
+        </div>
+        <p class="muted">Werkhoogte: <b id="workH"></b> mm</p>
+      </form>
+      <button class="btn primary wide" data-next="2">Verder naar kasten →</button>
+    </div>
+
+    <div class="pane" data-pane="2">
+      <div class="runrow"><span class="muted">Plaatsen op</span><div id="runSel" class="segs small"></div></div>
+      <input id="search" class="search" type="search" placeholder="Zoek een kast of apparaat…" aria-label="Zoeken">
+      <div id="cats" class="chips"></div>
+      <div id="catalog" class="catalog"></div>
+      <h2>Geselecteerd</h2>
+      <div id="props" class="props"></div>
+      <button class="btn primary wide" data-next="3">Verder naar afwerking →</button>
+    </div>
+
+    <div class="pane" id="finish" data-pane="3" hidden>
+      <h2>Frontkleur</h2><div id="swFront" class="swatches"></div>
+      <div class="grid2"><label>Frontmodel<select id="fStyle"></select></label><label>Greep<select id="fHandle"></select></label></div>
+      <h2>Werkblad</h2><div id="swTop" class="swatches"></div>
+      <h2>Wanden en vloer</h2><div id="swWall" class="swatches"></div>
+      <label>Vloer<select id="fFloor"></select></label>
+      <button class="btn primary wide" data-next="4">Naar overzicht →</button>
+    </div>
+
+    <div class="pane" data-pane="4" hidden>
+      <h2>Jouw keuken</h2>
+      <div id="specs" class="specs"></div>
+      <h2>Stuklijst</h2>
+      <div id="parts" class="parts"></div>
+      <div class="cta">
+        <p><b>Prijs op aanvraag.</b> Stuur ons je ontwerp; we komen inmeten en maken een vrijblijvende offerte op maat.</p>
+        <div class="row"><button class="btn ghost" onclick="document.getElementById('pdfBtn').click()">Download PDF</button><button class="btn ghost" onclick="document.getElementById('shareBtn').click()">Kopieer deellink</button></div>
+        <a class="btn primary wide" href="/contact.html">Offerte aanvragen</a>
+      </div>
+    </div>
+    <p class="disclaimer">Indicatief ontwerp. Alle maten worden bij het inmeten gecontroleerd.</p>
+  </aside>
+</main>
+
+<dialog id="loadDlg"><form method="dialog"><h2>Opgeslagen ontwerpen</h2><ul id="loadList" class="loadlist"></ul><button class="btn primary">Sluiten</button></form></dialog>
+<dialog id="xrDlg"><form method="dialog"><h2>Bekijk je keuken op ware grootte</h2>
+  <ol class="xrsteps"><li>Klik op <b>Delen</b> en open de link in de browser van je <b>Meta Quest 3</b>.</li><li>Tik daar op <b>Bekijk in AR</b> en kijk naar de vloer.</li><li>Knijp (of trigger) om de keuken neer te zetten. Daarna kun je eromheen lopen.</li></ol>
+  <button class="btn primary">Begrepen</button></form></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="print"></div>
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>

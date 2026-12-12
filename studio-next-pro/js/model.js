@@ -1,0 +1,145 @@
+import { FAMILIES, dims } from './catalog.js';
+
+export const RUN_LABELS = { A: 'Achterwand', B: 'Linkerwand', C: 'Rechterwand', I: 'Eiland' };
+
+export function defaultState() {
+  return {
+    v: 1,
+    room: { W: 3800, D: 3400, H: 2600, walls: { A: true, B: true, C: false }, island: { on: false, x: 900, z: 2300, len: 2400 } },
+    s: { plinth: 100, wallTop: 2200, worktopT: 38, front: 'kasjmier', style: 'vlak', handle: 'stang-zwart', worktop: 'eiken', wall: 'warmwit', floor: 'eiken' },
+    items: [],
+  };
+}
+let uidN = 1;
+export const uid = () => 'k' + (Date.now() % 100000).toString(36) + (uidN++).toString(36);
+
+export function runGeom(st, r) {
+  const { W, D, island } = st.room;
+  if (r === 'A') return { o: [0, 0], dir: [1, 0], n: [0, 1], len: W };
+  if (r === 'B') return { o: [0, 0], dir: [0, 1], n: [1, 0], len: D };
+  if (r === 'C') return { o: [W, 0], dir: [0, 1], n: [-1, 0], len: D };
+  return { o: [island.x, island.z], dir: [1, 0], n: [0, -1], len: island.len };
+}
+export function activeRuns(st) {
+  const r = ['A', 'B', 'C'].filter(k => st.room.walls[k]);
+  if (st.room.island.on) r.push('I');
+  return r;
+}
+// bezette verticale zones
+export const zonesOf = layer => layer === 'base' ? ['floor'] : layer === 'wall' ? ['upper'] : ['floor', 'upper'];
+const shareZone = (a, b) => zonesOf(FAMILIES[a.f].layer).some(z => zonesOf(FAMILIES[b.f].layer).includes(z));
+
+// rechthoek in plattegrond (mm): [x0,z0,x1,z1]
+export function footprint(st, it) {
+  const g = runGeom(st, it.r); const d = dims(it, st.s).d + 20;
+  const a = [g.o[0] + g.dir[0] * it.p, g.o[1] + g.dir[1] * it.p];
+  const b = [a[0] + g.dir[0] * it.w + g.n[0] * d, a[1] + g.dir[1] * it.w + g.n[1] * d];
+  return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+}
+const ov = (a, b) => a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1;
+
+// Vind een vrije positie zo dicht mogelijk bij 'want'
+export function resolvePos(st, it, want) {
+  const len = runGeom(st, it.r).len;
+  const others = st.items.filter(o => o !== it && o.u !== it.u && o.r === it.r && shareZone(o, it)).map(o => [o.p, o.p + o.w]).sort((a, b) => a[0] - b[0]);
+  // kandidaten: want, en randen van buren / wand
+  let p = Math.round(want / 10) * 10;
+  const snaps = [0, len - it.w]; others.forEach(([a, b]) => { snaps.push(b, a - it.w); });
+  for (const sp of snaps) if (Math.abs(sp - want) < 60) { p = sp; break; }
+  const free = q => q >= -0.5 && q + it.w <= len + 0.5 && others.every(([a, b]) => q + it.w <= a + 0.5 || q >= b - 0.5);
+  if (free(p)) return p;
+  const cands = snaps.filter(free).sort((a, b) => Math.abs(a - want) - Math.abs(b - want));
+  return cands.length ? cands[0] : null;
+}
+export function firstFree(st, it) {
+  const len = runGeom(st, it.r).len;
+  const others = st.items.filter(o => o.r === it.r && shareZone(o, it)).map(o => [o.p, o.p + o.w]).sort((a, b) => a[0] - b[0]);
+  let start = 0;
+  // in hoek: niet in de diepte van de achterwand starten
+  if ((it.r === 'B' || it.r === 'C') && st.room.walls.A) start = st.items.some(o => o.r === 'A' && shareZone(o, it) && (it.r === 'B' ? o.p < 650 : o.p + o.w > st.room.W - 650)) ? (FAMILIES[it.f].layer === 'wall' ? 350 : 600) : 0;
+  let q = start;
+  for (const [a, b] of others) { if (q + it.w <= a) return q; q = Math.max(q, b); }
+  return q + it.w <= len ? q : null;
+}
+
+export function issues(st) {
+  const out = []; const runs = activeRuns(st);
+  st.items.forEach(it => {
+    if (!runs.includes(it.r)) out.push({ u: it.u, t: 'Kast staat op een wand die uit staat' });
+    else if (it.p < -1 || it.p + it.w > runGeom(st, it.r).len + 1) out.push({ u: it.u, t: 'Kast steekt buiten de wand' });
+  });
+  for (let i = 0; i < st.items.length; i++) for (let j = i + 1; j < st.items.length; j++) {
+    const a = st.items[i], b = st.items[j];
+    if (shareZone(a, b) && ov(footprint(st, a), footprint(st, b))) out.push({ u: b.u, t: 'Kasten overlappen' + (a.r !== b.r ? ' in de hoek' : '') });
+  }
+  return out;
+}
+
+export const add = (st, f, r, w, p, extra = {}) => { const it = { u: uid(), f, r, w: w || FAMILIES[f].def, p: 0, ...extra }; const q = p ?? firstFree(st, it); if (q == null) return null; it.p = q; st.items.push(it); return it; };
+
+export const STARTERS = {
+  recht: { label: 'Rechte keuken', build(st) {
+    st.room.walls = { A: true, B: false, C: false }; st.room.island.on = false; st.room.W = 3600;
+    let p = 0; const put = (f, w, r = 'A') => { add(st, f, r, w, p); p += w; };
+    put('tall-fridge', 600); put('base-drawers', 600); put('base-hob', 800); put('base-pan', 600); put('base-sink', 800); put('base-dw', 600);
+    add(st, 'wall-door', 'A', 600, 600); add(st, 'wall-hood', 'A', 800, 1200); add(st, 'wall-door', 'A', 600, 2000); add(st, 'wall-door', 'A', 800, 2600);
+  } },
+  L: { label: 'Keuken in L-vorm', build(st) {
+    st.room.walls = { A: true, B: true, C: false }; st.room.island.on = false; st.room.W = 3800; st.room.D = 3400;
+    let p = 0; const put = (f, w) => { add(st, f, 'A', w, p); p += w; };
+    put('base-blind', 1100); put('base-drawers', 600); put('base-hob', 800); put('base-pan', 600); put('tall-oven', 600);
+    add(st, 'wall-door', 'A', 600, 600); add(st, 'wall-hood', 'A', 800, 1700); add(st, 'wall-door', 'A', 600, 2500);
+    let q = 600; const putB = (f, w) => { add(st, f, 'B', w, q); q += w; };
+    putB('base-dw', 600); putB('base-sink', 800); putB('base-drawers', 600); putB('tall-fridge', 600);
+    add(st, 'wall-shelf', 'B', 1200, 1050);
+  } },
+  U: { label: 'Keuken in U-vorm', build(st) {
+    st.room.walls = { A: true, B: true, C: true }; st.room.island.on = false; st.room.W = 3200; st.room.D = 3200;
+    let p = 0; const put = (f, w) => { add(st, f, 'A', w, p); p += w; };
+    put('base-drawers', 600); put('base-drawers', 400); put('base-sink', 1000); put('base-dw', 600); put('base-drawers', 600);
+    add(st, 'wall-door', 'A', 600, 0); add(st, 'wall-open', 'A', 400, 600); add(st, 'wall-door', 'A', 600, 2000); add(st, 'wall-door', 'A', 600, 2600);
+    let q = 600; ['base-pan:600', 'base-hob:900', 'base-drawers:600'].forEach(x => { const [f, w] = x.split(':'); add(st, f, 'B', +w, q); q += +w; });
+    add(st, 'wall-hood', 'B', 900, 1200);
+    q = 600; ['base-door:600', 'base-oven:600', 'tall-fridge:600', 'tall-pantry:600'].forEach(x => { const [f, w] = x.split(':'); add(st, f, 'C', +w, q); q += +w; });
+  } },
+  eiland: { label: 'Keuken met kookeiland', build(st) {
+    st.room.walls = { A: true, B: false, C: false }; st.room.W = 4200; st.room.D = 4200; st.room.island = { on: true, x: 1000, z: 2500, len: 2400 };
+    let p = 0; const put = (f, w) => { add(st, f, 'A', w, p); p += w; };
+    put('tall-fridge', 600); put('tall-oven', 600); put('tall-pantry', 600); put('base-drawers', 600); put('base-sink', 1000); put('base-dw', 600);
+    add(st, 'wall-shelf', 'A', 1200, 2500);
+    p = 0; ['base-drawers:600', 'base-hob:900', 'base-pan:900'].forEach(x => { const [f, w] = x.split(':'); add(st, f, 'I', +w, p); p += +w; });
+  } },
+  leeg: { label: 'Leeg beginnen', build(st) { st.room.walls = { A: true, B: true, C: true }; } },
+};
+
+export function starter(key) { const st = defaultState(); STARTERS[key].build(st); return st; }
+
+// werkbladsegmenten per wand
+export function worktops(st) {
+  const res = [];
+  for (const r of activeRuns(st)) {
+    const its = st.items.filter(i => i.r === r && FAMILIES[i.f].layer === 'base').sort((a, b) => a.p - b.p);
+    let seg = null;
+    for (const it of its) { if (seg && it.p <= seg.b + 1) seg.b = Math.max(seg.b, it.p + it.w); else { seg = { r, a: it.p, b: it.p + it.w }; res.push(seg); } }
+  }
+  // hoekoverlap: B/C werkblad starten achter het werkblad van A
+  const aSegs = res.filter(s => s.r === 'A');
+  res.forEach(s => {
+    if (s.r === 'B' && aSegs.some(a => a.a < 640) && s.a < 640) s.a = 640;
+    if (s.r === 'C' && aSegs.some(a => a.b > st.room.W - 640) && s.a < 640) s.a = 640;
+  });
+  return res.filter(s => s.b - s.a > 20).map(s => ({ ...s, len: s.b - s.a, depth: s.r === 'I' ? 950 : 640 }));
+}
+
+// compacte deel-link
+export function encode(st) {
+  const json = JSON.stringify(st);
+  return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+export function decode(str) {
+  const b = str.replace(/-/g, '+').replace(/_/g, '/');
+  const st = JSON.parse(decodeURIComponent(escape(atob(b))));
+  if (!st || st.v !== 1 || !Array.isArray(st.items)) throw new Error('ongeldig');
+  st.items = st.items.filter(i => FAMILIES[i.f]);
+  return st;
+}

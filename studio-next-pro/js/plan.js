@@ -1,0 +1,100 @@
+import { FAMILIES, dims, frontsFor } from './catalog.js';
+import { runGeom, activeRuns, worktops, RUN_LABELS } from './model.js';
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function dimLine(x1, y1, x2, y2, label, off, vertical) {
+  // maatlijn met pijltjes; off verschuift loodrecht
+  const ox = vertical ? off : 0, oy = vertical ? 0 : off;
+  const a = [x1 + ox, y1 + oy], b = [x2 + ox, y2 + oy];
+  const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+  const t = 'stroke="#7a5b2a" stroke-width="6"';
+  return '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" ' + t + '/>' +
+    '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + a[0] + '" y2="' + a[1] + '" stroke="#b9a37f" stroke-width="3"/>' +
+    '<line x1="' + x2 + '" y1="' + y2 + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="#b9a37f" stroke-width="3"/>' +
+    [a, b].map(p => '<line x1="' + (p[0] - 22) + '" y1="' + (p[1] + 22) + '" x2="' + (p[0] + 22) + '" y2="' + (p[1] - 22) + '" ' + t + '/>').join('') +
+    '<text x="' + mx + '" y="' + my + '" ' + (vertical ? 'transform="rotate(-90 ' + mx + ' ' + my + ')" ' : '') + 'dy="-18" text-anchor="middle" class="dt">' + label + '</text>';
+}
+
+export function planSVG(st, sel, bad = [], forPrint = false) {
+  const { W, D } = st.room; const pad = 650; const s = st.s;
+  let o = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + (-pad) + ' ' + (-pad) + ' ' + (W + 2 * pad) + ' ' + (D + 2 * pad) + '" class="plansvg">';
+  o += '<style>.dt{font:600 90px Inter,system-ui,sans-serif;fill:#5e4520}.lb{font:600 70px Inter,system-ui,sans-serif;fill:#333}.rl{font:700 80px Inter,system-ui,sans-serif;fill:#9a8a70;letter-spacing:4px}</style>';
+  o += '<rect x="0" y="0" width="' + W + '" height="' + D + '" fill="#faf8f4"/>';
+  // wanden
+  const wt = 100; const wallC = on => on ? '#3b3a38' : '#cfcac2';
+  o += '<rect x="' + (-wt) + '" y="' + (-wt) + '" width="' + (W + 2 * wt) + '" height="' + wt + '" fill="' + wallC(st.room.walls.A) + '"/>';
+  o += '<rect x="' + (-wt) + '" y="0" width="' + wt + '" height="' + D + '" fill="' + wallC(st.room.walls.B) + '"/>';
+  o += '<rect x="' + W + '" y="0" width="' + wt + '" height="' + D + '" fill="' + wallC(st.room.walls.C) + '"/>';
+  // werkbladen
+  for (const seg of worktops(st)) {
+    const R = runGeom(st, seg.r); const back = seg.r === 'I' ? -330 : 0;
+    const p1 = [R.o[0] + R.dir[0] * seg.a + R.n[0] * back, R.o[1] + R.dir[1] * seg.a + R.n[1] * back];
+    const p2 = [R.o[0] + R.dir[0] * seg.b + R.n[0] * (back + seg.depth), R.o[1] + R.dir[1] * seg.b + R.n[1] * (back + seg.depth)];
+    o += '<rect x="' + Math.min(p1[0], p2[0]) + '" y="' + Math.min(p1[1], p2[1]) + '" width="' + Math.abs(p2[0] - p1[0]) + '" height="' + Math.abs(p2[1] - p1[1]) + '" fill="#e8dcc6" stroke="#b49a70" stroke-width="8"/>';
+  }
+  const order = st.items.slice().sort((a, b) => (FAMILIES[a.f].layer === 'wall') - (FAMILIES[b.f].layer === 'wall'));
+  for (const it of order) {
+    if (!activeRuns(st).includes(it.r)) continue;
+    const F = FAMILIES[it.f]; const R = runGeom(st, it.r); const d = dims(it, s).d;
+    const p1 = [R.o[0] + R.dir[0] * it.p, R.o[1] + R.dir[1] * it.p];
+    const p2 = [p1[0] + R.dir[0] * it.w + R.n[0] * d, p1[1] + R.dir[1] * it.w + R.n[1] * d];
+    const x = Math.min(p1[0], p2[0]), y = Math.min(p1[1], p2[1]), w = Math.abs(p2[0] - p1[0]), h = Math.abs(p2[1] - p1[1]);
+    const isW = F.layer === 'wall'; const isSel = it.u === sel, isBad = bad.includes(it.u);
+    const fill = isW ? 'none' : F.layer === 'tall' ? '#d8d2c8' : '#ffffff';
+    const stroke = isBad ? '#d0402b' : isSel ? '#c98b2b' : isW ? '#8a8378' : '#4a4743';
+    o += '<g data-u="' + it.u + '" class="pi' + (isW ? ' pw' : '') + '"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + fill + '" fill-opacity="' + (isW ? 0 : 1) + '" stroke="' + stroke + '" stroke-width="' + (isSel || isBad ? 22 : 10) + '"' + (isW ? ' stroke-dasharray="40 25"' : '') + '/>';
+    // voorkant markering
+    const f1 = [p1[0] + R.n[0] * d, p1[1] + R.n[1] * d], f2 = [f1[0] + R.dir[0] * it.w, f1[1] + R.dir[1] * it.w];
+    if (!isW) o += '<line x1="' + f1[0] + '" y1="' + f1[1] + '" x2="' + f2[0] + '" y2="' + f2[1] + '" stroke="' + stroke + '" stroke-width="24"/>';
+    if (F.fixtures?.includes('sink')) o += '<rect x="' + (x + w / 2 - Math.min(w - 160, 760) / 2 * (R.dir[0] ? 1 : 0.6)) + '" y="' + (y + h / 2 - 220 * (R.dir[0] ? 1 : 1.6)) + '" width="' + (R.dir[0] ? Math.min(w - 160, 760) : 440) + '" height="' + (R.dir[0] ? 440 : Math.min(h - 160, 760)) + '" rx="40" fill="#cfd3d6" stroke="#8d9093" stroke-width="8"/>';
+    if (F.fixtures?.includes('hob')) { const cx = x + w / 2, cy = y + h / 2; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => { o += '<circle cx="' + (cx + a * Math.min(w, h) * 0.22) + '" cy="' + (cy + b * Math.min(w, h) * 0.22) + '" r="' + Math.min(w, h) * 0.14 + '" fill="none" stroke="#333" stroke-width="10"/>'; }); }
+    if (!isW && w > 220 && h > 220) o += '<text x="' + (x + w / 2) + '" y="' + (y + h / 2 + 25) + '" text-anchor="middle" class="lb">' + F.short + ' ' + Math.round(it.w / 10) + '</text>';
+    o += '</g>';
+  }
+  // maatketens per wand
+  for (const r of activeRuns(st)) {
+    const R = runGeom(st, r); const its = st.items.filter(i => i.r === r && FAMILIES[i.f].layer !== 'wall').sort((a, b) => a.p - b.p);
+    const pts = [0]; its.forEach(i => pts.push(i.p, i.p + i.w)); pts.push(R.len);
+    const uniq = [...new Set(pts.map(p => Math.round(p)))].sort((a, b) => a - b);
+    for (let k = 0; k < uniq.length - 1; k++) {
+      const a = uniq[k], b = uniq[k + 1]; if (b - a < 5) continue;
+      if (r === 'A') o += dimLine(a, -100, b, -100, Math.round(b - a), -180, false);
+      if (r === 'B') o += dimLine(-100, a, -100, b, Math.round(b - a), -180, true);
+      if (r === 'C') o += dimLine(W + 100, a, W + 100, b, Math.round(b - a), 180, true);
+      if (r === 'I') o += dimLine(R.o[0] + a, R.o[1] + 680, R.o[0] + b, R.o[1] + 680, Math.round(b - a), 140, false);
+    }
+  }
+  o += dimLine(0, -100, W, -100, 'Totaal ' + W, -420, false);
+  o += dimLine(W + 100, 0, W + 100, D, 'Totaal ' + D, 420, true);
+  o += '<text x="' + W / 2 + '" y="' + (D + 260) + '" text-anchor="middle" class="rl">PLATTEGROND · MATEN IN MM</text>';
+  return o + '</svg>';
+}
+
+export function elevationSVG(st, r) {
+  const s = st.s; const R = runGeom(st, r); const H = st.room.H; const pad = 300;
+  const its = st.items.filter(i => i.r === r);
+  let o = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + (-pad) + ' ' + (-pad) + ' ' + (R.len + 2 * pad) + ' ' + (H + 2 * pad + 200) + '" class="elevsvg"><style>.dt{font:600 70px Inter,system-ui,sans-serif;fill:#5e4520}.lb{font:600 56px Inter,system-ui,sans-serif;fill:#333}</style>';
+  const Y = y => H - y; // vloer onderaan
+  o += '<rect x="0" y="0" width="' + R.len + '" height="' + H + '" fill="#faf8f4" stroke="#ccc" stroke-width="6"/>';
+  for (const seg of worktops(st).filter(w => w.r === r)) o += '<rect x="' + seg.a + '" y="' + Y(s.plinth + 720 + s.worktopT) + '" width="' + seg.len + '" height="' + s.worktopT + '" fill="#b49a70"/>';
+  for (const it of its) {
+    const F = FAMILIES[it.f]; const d = dims(it, s);
+    if (F.layer !== 'wall') o += '<rect x="' + (it.p + 20) + '" y="' + Y(s.plinth) + '" width="' + (it.w - 40) + '" height="' + s.plinth + '" fill="#3a3a3a"/>';
+    o += '<rect x="' + it.p + '" y="' + Y(d.y + d.h) + '" width="' + it.w + '" height="' + d.h + '" fill="#fff" stroke="#444" stroke-width="6"/>';
+    for (const f of frontsFor(it, s)) {
+      if (f.kind === 'open' || f.kind === 'shelf') continue;
+      const fill = f.kind === 'oven' || f.kind === 'micro' ? '#2a2a2a' : f.kind === 'blind' ? '#eee' : '#f4efe6';
+      o += '<rect x="' + (it.p + f.x) + '" y="' + Y(d.y + f.y + f.h) + '" width="' + f.w + '" height="' + f.h + '" fill="' + fill + '" stroke="#777" stroke-width="4"/>';
+      if (f.kind === 'door' && f.handle !== 'none') { const hingeLeft = f.handle.startsWith('right'); const x0 = it.p + f.x, x1 = x0 + f.w, y0 = Y(d.y + f.y), y1 = Y(d.y + f.y + f.h);
+        const hx = hingeLeft ? x0 : x1, ox = hingeLeft ? x1 : x0; o += '<polyline points="' + ox + ',' + y0 + ' ' + hx + ',' + (y0 + y1) / 2 + ' ' + ox + ',' + y1 + '" fill="none" stroke="#bbb" stroke-width="4" stroke-dasharray="20 14"/>'; }
+    }
+    o += '<text x="' + (it.p + it.w / 2) + '" y="' + (Y(d.y + d.h / 2) + 20) + '" text-anchor="middle" class="lb">' + F.short + (it.w >= 300 ? ' ' + Math.round(it.w / 10) : '') + '</text>';
+  }
+  const pts = new Set([0, R.len]); its.forEach(i => { pts.add(i.p); pts.add(i.p + i.w); });
+  const arr = [...pts].map(Math.round).sort((a, b) => a - b);
+  for (let k = 0; k < arr.length - 1; k++) if (arr[k + 1] - arr[k] > 5) o += dimLine(arr[k], H + 10, arr[k + 1], H + 10, arr[k + 1] - arr[k], 120, false);
+  o += dimLine(R.len, H, R.len, H - (s.plinth + 720 + s.worktopT), s.plinth + 720 + s.worktopT, 150, true);
+  o += dimLine(R.len, H, R.len, H - s.wallTop, s.wallTop, 260, true);
+  return o + '</svg>';
+}
+export { esc };
