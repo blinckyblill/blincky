@@ -2,8 +2,8 @@ import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { FAMILIES, dims, frontsFor, FRONT_COLORS, WORKTOPS, WALL_COLORS, FRONT_T } from './catalog.js';
-import { runGeom, activeRuns, worktops } from './model.js';
+import { FAMILIES, dims, frontsFor, FRONT_COLORS, WORKTOPS, WALL_COLORS, FRONT_T } from './catalog.js?v=3';
+import { runGeom, activeRuns, worktops } from './model.js?v=3';
 
 const MM = 0.001;
 // ---------- procedurele texturen ----------

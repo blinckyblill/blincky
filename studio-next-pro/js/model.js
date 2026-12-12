@@ -1,4 +1,4 @@
-import { FAMILIES, dims } from './catalog.js';
+import { FAMILIES, dims } from './catalog.js?v=3';
 
 export function defaultState() {
   return {

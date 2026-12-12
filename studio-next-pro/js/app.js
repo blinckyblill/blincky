@@ -1,7 +1,7 @@
-import { FAMILIES, CATEGORIES, dims, frontsFor, FRONT_COLORS, FRONT_STYLES, HANDLES, WORKTOPS, WALL_COLORS, FLOORS } from './catalog.js';
-import { starter, STARTERS, activeRuns, runGeom, resolvePos, firstFree, issues, add, worktops, encode, decode } from './model.js';
-import { planSVG, elevationSVG, esc } from './plan.js';
-import { t, initLang, setLang, onLang, getLang, locale } from './i18n.js';
+import { FAMILIES, CATEGORIES, dims, frontsFor, FRONT_COLORS, FRONT_STYLES, HANDLES, WORKTOPS, WALL_COLORS, FLOORS } from './catalog.js?v=3';
+import { starter, STARTERS, activeRuns, runGeom, resolvePos, firstFree, issues, add, worktops, encode, decode } from './model.js?v=3';
+import { planSVG, elevationSVG, esc } from './plan.js?v=3';
+import { t, initLang, setLang, onLang, getLang, locale } from './i18n.js?v=3';
 
 initLang();
 
@@ -238,10 +238,17 @@ function updateXrLabel() {
   const span = $('#xrBtn span');
   if (span) span.textContent = t(xrKind === 'ar' ? 'xr.ar' : xrKind === 'vr' ? 'xr.vr' : 'xr.both');
 }
-$('#langSwitch').onclick = e => {
-  const b = e.target.closest('[data-lang]');
-  if (b && b.dataset.lang !== getLang()) setLang(b.dataset.lang, { updateUrl: true });
-};
+let langPickAt = 0;
+function pickLang(code) {
+  const now = Date.now();
+  if (now - langPickAt < 350) return;
+  langPickAt = now;
+  setLang(code, { updateUrl: true });
+}
+document.querySelectorAll('#langSwitch [data-lang]').forEach(btn => {
+  btn.addEventListener('pointerup', e => { if (e.button > 0) return; pickLang(btn.dataset.lang); });
+  btn.addEventListener('click', () => pickLang(btn.dataset.lang));
+});
 onLang(() => {
   render(!!scene3d);
   updateXrLabel();
@@ -256,7 +263,7 @@ function load() {
 load();
 (async () => {
   try {
-    const { createScene } = await import('./scene.js');
+    const { createScene } = await import('./scene.js?v=3');
     scene3d = createScene($('#stage'));
   } catch (e) { console.warn('3D niet beschikbaar', e); scene3d = null; }
   if (!scene3d) { $('#no3d').hidden = false; setView('plan'); render(false); return; }
@@ -266,7 +273,7 @@ load();
   scene3d.hooks.onDragEnd = () => { if (dragSnap) { undo.push(dragSnap); redo.length = 0; dragSnap = null; afterChange(); } };
   render(true);
   try {
-    const { setupXR, xrSupport } = await import('./xr.js');
+    const { setupXR, xrSupport } = await import('./xr.js?v=3');
     xr = setupXR(scene3d, () => st, toast);
     const sup = await xrSupport();
     const b = $('#xrBtn'); b.hidden = false;

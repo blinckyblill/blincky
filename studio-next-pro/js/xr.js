@@ -1,7 +1,7 @@
 // WebXR voor Meta Quest 3: immersive-ar (passthrough) met immersive-vr als terugval.
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { t } from './i18n.js';
+import { t } from './i18n.js?v=3';
 
 export async function xrSupport() {
   if (!navigator.xr || !window.isSecureContext) return { ar: false, vr: false };

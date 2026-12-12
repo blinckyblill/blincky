@@ -1,6 +1,6 @@
-import { FAMILIES, dims, frontsFor } from './catalog.js';
-import { runGeom, activeRuns, worktops } from './model.js';
-import { t } from './i18n.js';
+import { FAMILIES, dims, frontsFor } from './catalog.js?v=3';
+import { runGeom, activeRuns, worktops } from './model.js?v=3';
+import { t } from './i18n.js?v=3';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function dimLine(x1, y1, x2, y2, label, off, vertical) {

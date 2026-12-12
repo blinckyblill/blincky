@@ -5,8 +5,8 @@ body{display:flex;flex-direction:column;min-height:100%}
 .top{min-height:60px;height:auto;display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:#1f1d1a;color:#fff;gap:12px;flex:none}
 .brand{color:#fff;text-decoration:none;display:flex;align-items:baseline;gap:10px;flex:none}.brand b{font-size:20px;letter-spacing:.2px;color:#e3b864}.brand span{font-size:13px;opacity:.75}
 .tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;min-width:0}.sep{width:1px;height:24px;background:#ffffff30;margin:0 4px}
-.langs{display:inline-flex;flex:none;border:1px solid #ffffff40;border-radius:999px;overflow:hidden}
-.langs button{border:0;background:transparent;color:#fff;font-size:11px;font-weight:700;letter-spacing:.04em;padding:6px 8px;cursor:pointer;line-height:1}
+.langs{display:inline-flex;flex:none;border:1px solid #ffffff55;border-radius:999px;overflow:hidden;background:#1f1d1a;touch-action:manipulation}
+.langs button{border:0;background:#1f1d1a;color:#fff;font-size:11px;font-weight:700;letter-spacing:.04em;padding:7px 8px;cursor:pointer;line-height:1;min-width:2rem;touch-action:manipulation}
 .langs button.on{background:#e3b864;color:#1f1d1a}
 .btn{border:1px solid transparent;border-radius:999px;padding:8px 14px;background:#fff;cursor:pointer;font-weight:600;font-size:14px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:.15s}
 .top .btn.ghost{background:transparent;color:#fff;border-color:#ffffff35}.top .btn.ghost:hover{background:#ffffff18}

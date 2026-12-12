@@ -9,14 +9,19 @@
 <meta name="theme-color" content="#1f1d1a">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./app.css">
+<link rel="stylesheet" href="./app.css?v=3">
+<style>
+.langs{display:inline-flex;flex:none;border:1px solid #ffffff55;border-radius:999px;overflow:hidden;background:#1f1d1a}
+.langs button{color:#fff;background:#1f1d1a;border:0;font:700 11px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;padding:7px 8px;cursor:pointer;min-width:2rem}
+.langs button.on{background:#e3b864;color:#1f1d1a}
+</style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head>
 <body>
 <header class="top">
   <a class="brand" href="/"><b>BlinckyBill</b><span data-i18n="brand.sub">Keukenplanner 3D</span></a>
   <div class="tools">
-    <div id="langSwitch" class="langs" role="group" data-i18n-aria="lang.label" aria-label="Taal">
+    <div id="langSwitch" class="langs" role="group" aria-label="Taal">
       <button type="button" data-lang="nl" title="Nederlands" aria-pressed="true">NL</button>
       <button type="button" data-lang="en" title="English" aria-pressed="false">EN</button>
       <button type="button" data-lang="ro" title="Română" aria-pressed="false">RO</button>
@@ -130,6 +135,6 @@
   <button class="btn primary" data-i18n="xr.ok">Begrepen</button></form></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="print"></div>
-<script type="module" src="./js/app.js"></script>
+<script type="module" src="./js/app.js?v=3"></script>
 </body>
 </html>

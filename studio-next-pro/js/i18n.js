@@ -271,20 +271,37 @@ function browserLang() {
   return code === 'en' || code === 'ro' ? code : 'nl';
 }
 
+const LANG_WORD = { nl: 'NL', en: 'EN', ro: 'RO' };
+
 export function applyDom(root = typeof document === 'undefined' ? null : document) {
   if (!root || !root.querySelectorAll) return;
-  root.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
-  root.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+  root.querySelectorAll('[data-i18n]').forEach(el => {
+    if (el.closest && el.closest('#langSwitch')) return;
+    if (el.children && el.children.length) return;
+    el.textContent = t(el.dataset.i18n);
+  });
+  root.querySelectorAll('[data-i18n-html]').forEach(el => {
+    if (el.closest && el.closest('#langSwitch')) return;
+    el.innerHTML = t(el.dataset.i18nHtml);
+  });
   root.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
   root.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
-  root.querySelectorAll('[data-i18n-aria]').forEach(el => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
+  root.querySelectorAll('[data-i18n-aria]').forEach(el => {
+    if (el.closest && el.id !== 'langSwitch' && el.closest('#langSwitch')) return;
+    el.setAttribute('aria-label', t(el.dataset.i18nAria));
+  });
   if (typeof document !== 'undefined') {
     document.documentElement.lang = lang;
     document.title = t('meta.title');
     const desc = document.querySelector('meta[name="description"]');
     if (desc) desc.setAttribute('content', t('meta.desc'));
+    const group = document.getElementById('langSwitch');
+    if (group) group.setAttribute('aria-label', t('lang.label'));
     document.querySelectorAll('#langSwitch [data-lang]').forEach(b => {
-      const on = b.dataset.lang === lang;
+      const code = b.dataset.lang;
+      const label = LANG_WORD[code] || code.toUpperCase();
+      if (b.textContent !== label) b.textContent = label;
+      const on = code === lang;
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
@@ -292,8 +309,8 @@ export function applyDom(root = typeof document === 'undefined' ? null : documen
 }
 
 export function setLang(next, { updateUrl = false } = {}) {
+  next = String(next || '').trim().toLowerCase();
   if (!LANGS.includes(next)) next = 'nl';
-  const changed = next !== lang;
   lang = next;
   try { localStorage.setItem(LANG_KEY, next); } catch { /* private mode */ }
   if (updateUrl && typeof location !== 'undefined' && typeof history !== 'undefined') {
@@ -302,15 +319,15 @@ export function setLang(next, { updateUrl = false } = {}) {
     history.replaceState(null, '', u.pathname + u.search + u.hash);
   }
   applyDom();
-  if (changed) listeners.forEach(fn => fn(next));
+  listeners.forEach(fn => fn(next));
 }
 
 export function initLang() {
-  let q = null, saved = null;
-  try { q = new URLSearchParams(location.search).get('lang'); } catch { /* no location */ }
+  let q = '', saved = null;
+  try { q = String(new URLSearchParams(location.search).get('lang') || '').trim().toLowerCase(); } catch { /* no location */ }
   try { saved = localStorage.getItem(LANG_KEY); } catch { /* private mode */ }
   const next = LANGS.includes(q) ? q : LANGS.includes(saved) ? saved : browserLang();
-  lang = LANGS.includes(next) ? next : 'nl';
+  lang = next;
   try { localStorage.setItem(LANG_KEY, lang); } catch { /* private mode */ }
   applyDom();
 }
