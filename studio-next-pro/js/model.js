@@ -1,7 +1,5 @@
 import { FAMILIES, dims } from './catalog.js';
 
-export const RUN_LABELS = { A: 'Achterwand', B: 'Linkerwand', C: 'Rechterwand', I: 'Eiland' };
-
 export function defaultState() {
   return {
     v: 1,
@@ -65,12 +63,12 @@ export function firstFree(st, it) {
 export function issues(st) {
   const out = []; const runs = activeRuns(st);
   st.items.forEach(it => {
-    if (!runs.includes(it.r)) out.push({ u: it.u, t: 'Kast staat op een wand die uit staat' });
-    else if (it.p < -1 || it.p + it.w > runGeom(st, it.r).len + 1) out.push({ u: it.u, t: 'Kast steekt buiten de wand' });
+    if (!runs.includes(it.r)) out.push({ u: it.u, k: 'issue.off' });
+    else if (it.p < -1 || it.p + it.w > runGeom(st, it.r).len + 1) out.push({ u: it.u, k: 'issue.out' });
   });
   for (let i = 0; i < st.items.length; i++) for (let j = i + 1; j < st.items.length; j++) {
     const a = st.items[i], b = st.items[j];
-    if (shareZone(a, b) && ov(footprint(st, a), footprint(st, b))) out.push({ u: b.u, t: 'Kasten overlappen' + (a.r !== b.r ? ' in de hoek' : '') });
+    if (shareZone(a, b) && ov(footprint(st, a), footprint(st, b))) out.push({ u: b.u, k: a.r !== b.r ? 'issue.corner' : 'issue.overlap' });
   }
   return out;
 }
@@ -78,13 +76,13 @@ export function issues(st) {
 export const add = (st, f, r, w, p, extra = {}) => { const it = { u: uid(), f, r, w: w || FAMILIES[f].def, p: 0, ...extra }; const q = p ?? firstFree(st, it); if (q == null) return null; it.p = q; st.items.push(it); return it; };
 
 export const STARTERS = {
-  recht: { label: 'Rechte keuken', build(st) {
+  recht: { build(st) {
     st.room.walls = { A: true, B: false, C: false }; st.room.island.on = false; st.room.W = 3600;
     let p = 0; const put = (f, w, r = 'A') => { add(st, f, r, w, p); p += w; };
     put('tall-fridge', 600); put('base-drawers', 600); put('base-hob', 800); put('base-pan', 600); put('base-sink', 800); put('base-dw', 600);
     add(st, 'wall-door', 'A', 600, 600); add(st, 'wall-hood', 'A', 800, 1200); add(st, 'wall-door', 'A', 600, 2000); add(st, 'wall-door', 'A', 800, 2600);
   } },
-  L: { label: 'Keuken in L-vorm', build(st) {
+  L: { build(st) {
     st.room.walls = { A: true, B: true, C: false }; st.room.island.on = false; st.room.W = 3800; st.room.D = 3400;
     let p = 0; const put = (f, w) => { add(st, f, 'A', w, p); p += w; };
     put('base-blind', 1100); put('base-drawers', 600); put('base-hob', 800); put('base-pan', 600); put('tall-oven', 600);
@@ -93,7 +91,7 @@ export const STARTERS = {
     putB('base-dw', 600); putB('base-sink', 800); putB('base-drawers', 600); putB('tall-fridge', 600);
     add(st, 'wall-shelf', 'B', 1200, 1050);
   } },
-  U: { label: 'Keuken in U-vorm', build(st) {
+  U: { build(st) {
     st.room.walls = { A: true, B: true, C: true }; st.room.island.on = false; st.room.W = 3200; st.room.D = 3200;
     let p = 0; const put = (f, w) => { add(st, f, 'A', w, p); p += w; };
     put('base-drawers', 600); put('base-drawers', 400); put('base-sink', 1000); put('base-dw', 600); put('base-drawers', 600);
@@ -102,14 +100,14 @@ export const STARTERS = {
     add(st, 'wall-hood', 'B', 900, 1200);
     q = 600; ['base-door:600', 'base-oven:600', 'tall-fridge:600', 'tall-pantry:600'].forEach(x => { const [f, w] = x.split(':'); add(st, f, 'C', +w, q); q += +w; });
   } },
-  eiland: { label: 'Keuken met kookeiland', build(st) {
+  eiland: { build(st) {
     st.room.walls = { A: true, B: false, C: false }; st.room.W = 4200; st.room.D = 4200; st.room.island = { on: true, x: 1000, z: 2500, len: 2400 };
     let p = 0; const put = (f, w) => { add(st, f, 'A', w, p); p += w; };
     put('tall-fridge', 600); put('tall-oven', 600); put('tall-pantry', 600); put('base-drawers', 600); put('base-sink', 1000); put('base-dw', 600);
     add(st, 'wall-shelf', 'A', 1200, 2500);
     p = 0; ['base-drawers:600', 'base-hob:900', 'base-pan:900'].forEach(x => { const [f, w] = x.split(':'); add(st, f, 'I', +w, p); p += +w; });
   } },
-  leeg: { label: 'Leeg beginnen', build(st) { st.room.walls = { A: true, B: true, C: true }; } },
+  leeg: { build(st) { st.room.walls = { A: true, B: true, C: true }; } },
 };
 
 export function starter(key) { const st = defaultState(); STARTERS[key].build(st); return st; }

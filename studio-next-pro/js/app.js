@@ -1,6 +1,9 @@
 import { FAMILIES, CATEGORIES, dims, frontsFor, FRONT_COLORS, FRONT_STYLES, HANDLES, WORKTOPS, WALL_COLORS, FLOORS } from './catalog.js';
-import { defaultState, starter, STARTERS, RUN_LABELS, activeRuns, runGeom, resolvePos, firstFree, issues, add, worktops, encode, decode } from './model.js';
+import { starter, STARTERS, activeRuns, runGeom, resolvePos, firstFree, issues, add, worktops, encode, decode } from './model.js';
 import { planSVG, elevationSVG, esc } from './plan.js';
+import { t, initLang, setLang, onLang, getLang, locale } from './i18n.js';
+
+initLang();
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const LS = 'bbk-studio-pro-v1';
@@ -51,15 +54,15 @@ function thumb(f, w) {
 }
 
 // ---------- UI opbouw ----------
-function fillSelect(el, obj, val, labelFn = v => v) { el.innerHTML = Object.entries(obj).map(([k, v]) => '<option value="' + k + '"' + (k === val ? ' selected' : '') + '>' + esc(labelFn(v)) + '</option>').join(''); }
+function fillSelect(el, keys, val, prefix) { el.innerHTML = keys.map(k => '<option value="' + k + '"' + (k === val ? ' selected' : '') + '>' + esc(t(prefix + k)) + '</option>').join(''); }
 
 function renderCatalog() {
-  $('#cats').innerHTML = CATEGORIES.map(c => '<button class="chip' + (c.id === cat ? ' on' : '') + '" data-cat="' + c.id + '">' + c.label + '</button>').join('');
+  $('#cats').innerHTML = CATEGORIES.map(c => '<button class="chip' + (c.id === cat ? ' on' : '') + '" data-cat="' + c.id + '">' + esc(t('cat.' + c.id)) + '</button>').join('');
   const q = $('#search').value.trim().toLowerCase();
-  const fams = Object.entries(FAMILIES).filter(([k, F]) => q ? F.label.toLowerCase().includes(q) : F.cat === cat);
-  $('#catalog').innerHTML = fams.map(([k, F]) => '<button class="card" data-f="' + k + '" title="Toevoegen aan ' + RUN_LABELS[run] + '">' + thumb(k, F.def) +
-    '<span class="cn">' + esc(F.label) + '</span><span class="cw">' + F.widths.map(w => w / 10).join(' · ') + ' cm</span><span class="plus">+</span></button>').join('') || '<p class="muted">Niets gevonden.</p>';
-  $('#runSel').innerHTML = activeRuns(st).map(r => '<button class="seg' + (r === run ? ' on' : '') + '" data-run="' + r + '">' + RUN_LABELS[r] + '</button>').join('');
+  const fams = Object.entries(FAMILIES).filter(([k]) => q ? t('fam.' + k).toLowerCase().includes(q) : FAMILIES[k].cat === cat);
+  $('#catalog').innerHTML = fams.map(([k, F]) => '<button class="card" data-f="' + k + '" title="' + esc(t('addTo', { run: t('run.' + run) })) + '">' + thumb(k, F.def) +
+    '<span class="cn">' + esc(t('fam.' + k)) + '</span><span class="cw">' + F.widths.map(w => w / 10).join(' · ') + ' cm</span><span class="plus">+</span></button>').join('') || '<p class="muted">' + esc(t('search.empty')) + '</p>';
+  $('#runSel').innerHTML = activeRuns(st).map(r => '<button class="seg' + (r === run ? ' on' : '') + '" data-run="' + r + '">' + esc(t('run.' + r)) + '</button>').join('');
 }
 $('#cats').onclick = e => { const b = e.target.closest('[data-cat]'); if (b) { cat = b.dataset.cat; $('#search').value = ''; renderCatalog(); } };
 $('#search').oninput = renderCatalog;
@@ -67,28 +70,28 @@ $('#runSel').onclick = e => { const b = e.target.closest('[data-run]'); if (b) {
 $('#catalog').onclick = e => {
   const b = e.target.closest('[data-f]'); if (!b) return;
   let it = null; commit(() => { it = add(st, b.dataset.f, run); if (it) sel = it.u; });
-  if (!it) { undo.pop(); toast('Geen ruimte meer op de ' + RUN_LABELS[run].toLowerCase() + '. Kies een smallere kast of een andere wand.'); }
-  else toast(FAMILIES[it.f].label + ' toegevoegd. Sleep om te verplaatsen.');
+  if (!it) { undo.pop(); toast(t('toast.noRoom', { run: t('run.' + run).toLowerCase() })); }
+  else toast(t('toast.added', { name: t('fam.' + it.f) }));
 };
 
 function renderProps() {
   const it = cur(); const P = $('#props');
-  if (!it) { P.innerHTML = '<p class="muted">Klik op een kast in 3D of in de plattegrond om hem aan te passen. Sleep om te verplaatsen; kasten klikken vanzelf tegen elkaar en tegen de wand.</p>'; return; }
+  if (!it) { P.innerHTML = '<p class="muted">' + esc(t('prop.empty')) + '</p>'; return; }
   const F = FAMILIES[it.f];
   const hasHinge = /door|sink|fridge|tall|blind/.test(F.layout) && (it.w < 800 || F.layer === 'tall' || F.layout === 'blind');
-  P.innerHTML = '<div class="pt">' + thumb(it.f, it.w) + '<div><b>' + esc(F.label) + '</b><small>' + F.short + '-' + it.w / 10 + ' · ' + it.w + ' × ' + dims(it, st.s).h + ' × ' + dims(it, st.s).d + ' mm</small></div></div>' +
-    '<label>Breedte<select id="pw">' + F.widths.map(w => '<option value="' + w + '"' + (w === it.w ? ' selected' : '') + '>' + w / 10 + ' cm</option>').join('') + '</select></label>' +
-    '<label>Wand<select id="pr">' + activeRuns(st).map(r => '<option value="' + r + '"' + (r === it.r ? ' selected' : '') + '>' + RUN_LABELS[r] + '</option>').join('') + '</select></label>' +
-    '<label>Positie vanaf begin wand (mm)<input id="pp" type="number" step="10" value="' + Math.round(it.p) + '"></label>' +
-    (hasHinge ? '<label>Draairichting<select id="ph"><option value="L"' + (it.hinge !== 'R' ? ' selected' : '') + '>Scharnier links</option><option value="R"' + (it.hinge === 'R' ? ' selected' : '') + '>Scharnier rechts</option></select></label>' : '') +
-    '<div class="row"><button id="pl" class="btn ghost" title="10 mm naar links">◀</button><button id="pd" class="btn ghost">Dupliceren</button><button id="px" class="btn danger">Verwijderen</button><button id="pR" class="btn ghost" title="10 mm naar rechts">▶</button></div>';
-  $('#pw').onchange = e => commit(() => { const old = it.w; it.w = +e.target.value; const p = resolvePos(st, it, it.p); if (p == null) { it.w = old; toast('Past niet op deze plek.'); } else it.p = p; });
-  $('#pr').onchange = e => commit(() => { const old = [it.r, it.p]; it.r = e.target.value; const p = firstFree(st, it); if (p == null) { [it.r, it.p] = old; toast('Geen ruimte op die wand.'); } else it.p = p; });
-  $('#pp').onchange = e => commit(() => { const p = resolvePos(st, it, +e.target.value); if (p != null) it.p = p; else toast('Op die positie staat al iets.'); });
+  P.innerHTML = '<div class="pt">' + thumb(it.f, it.w) + '<div><b>' + esc(t('fam.' + it.f)) + '</b><small>' + F.short + '-' + it.w / 10 + ' · ' + it.w + ' × ' + dims(it, st.s).h + ' × ' + dims(it, st.s).d + ' mm</small></div></div>' +
+    '<label>' + esc(t('prop.width')) + '<select id="pw">' + F.widths.map(w => '<option value="' + w + '"' + (w === it.w ? ' selected' : '') + '>' + w / 10 + ' cm</option>').join('') + '</select></label>' +
+    '<label>' + esc(t('prop.wall')) + '<select id="pr">' + activeRuns(st).map(r => '<option value="' + r + '"' + (r === it.r ? ' selected' : '') + '>' + esc(t('run.' + r)) + '</option>').join('') + '</select></label>' +
+    '<label>' + esc(t('prop.pos')) + '<input id="pp" type="number" step="10" value="' + Math.round(it.p) + '"></label>' +
+    (hasHinge ? '<label>' + esc(t('prop.hinge')) + '<select id="ph"><option value="L"' + (it.hinge !== 'R' ? ' selected' : '') + '>' + esc(t('prop.hingeL')) + '</option><option value="R"' + (it.hinge === 'R' ? ' selected' : '') + '>' + esc(t('prop.hingeR')) + '</option></select></label>' : '') +
+    '<div class="row"><button id="pl" class="btn ghost" title="' + esc(t('prop.left')) + '">◀</button><button id="pd" class="btn ghost">' + esc(t('prop.dup')) + '</button><button id="px" class="btn danger">' + esc(t('prop.del')) + '</button><button id="pR" class="btn ghost" title="' + esc(t('prop.right')) + '">▶</button></div>';
+  $('#pw').onchange = e => commit(() => { const old = it.w; it.w = +e.target.value; const p = resolvePos(st, it, it.p); if (p == null) { it.w = old; toast(t('toast.fit')); } else it.p = p; });
+  $('#pr').onchange = e => commit(() => { const old = [it.r, it.p]; it.r = e.target.value; const p = firstFree(st, it); if (p == null) { [it.r, it.p] = old; toast(t('toast.wall')); } else it.p = p; });
+  $('#pp').onchange = e => commit(() => { const p = resolvePos(st, it, +e.target.value); if (p != null) it.p = p; else toast(t('toast.pos')); });
   if ($('#ph')) $('#ph').onchange = e => commit(() => { it.hinge = e.target.value; });
   $('#pl').onclick = () => commit(() => { const p = resolvePos(st, it, it.p - 10); if (p != null) it.p = p; });
   $('#pR').onclick = () => commit(() => { const p = resolvePos(st, it, it.p + 10); if (p != null) it.p = p; });
-  $('#pd').onclick = () => { let n; commit(() => { n = add(st, it.f, it.r, it.w, undefined, { hinge: it.hinge }); if (n) sel = n.u; }); if (!n) { undo.pop(); toast('Geen ruimte voor een kopie.'); } };
+  $('#pd').onclick = () => { let n; commit(() => { n = add(st, it.f, it.r, it.w, undefined, { hinge: it.hinge }); if (n) sel = n.u; }); if (!n) { undo.pop(); toast(t('toast.copy')); } };
   $('#px').onclick = removeSel;
 }
 
@@ -108,15 +111,18 @@ $('#roomForm').onchange = e => commit(() => {
   r.island.on = $('#isOn').checked; r.island.len = num($('#isLen'), 600, 4000); r.island.z = num($('#isZ'), 1000, r.D); r.island.x = num($('#isX'), 0, r.W - 600);
   st.s.plinth = num($('#sPl'), 60, 200); st.s.wallTop = num($('#sTop'), 1900, Math.min(2600, r.H)); st.s.worktopT = num($('#sWt'), 12, 60);
 });
-$('#starters').innerHTML = Object.entries(STARTERS).map(([k, v]) => '<button class="starter" data-st="' + k + '"><span class="si si-' + k + '"></span>' + v.label + '</button>').join('');
-$('#starters').onclick = e => { const b = e.target.closest('[data-st]'); if (!b) return; commit(() => { st = starter(b.dataset.st); sel = null; }); scene3d?.view('3d'); toast('Startontwerp geplaatst. Pas alles vrij aan.'); };
+function renderStarters() {
+  $('#starters').innerHTML = Object.keys(STARTERS).map(k => '<button class="starter" data-st="' + k + '"><span class="si si-' + k + '"></span>' + esc(t('starter.' + k)) + '</button>').join('');
+}
+renderStarters();
+$('#starters').onclick = e => { const b = e.target.closest('[data-st]'); if (!b) return; commit(() => { st = starter(b.dataset.st); sel = null; }); scene3d?.view('3d'); toast(t('toast.starter')); };
 
 function renderFinish() {
-  const sw = (id, obj, val, colorFn, key) => { $(id).innerHTML = Object.entries(obj).map(([k, v]) => '<button class="sw' + (k === val ? ' on' : '') + '" data-k="' + key + '" data-v="' + k + '" title="' + esc(v.label || v[0] || v) + '"><i style="background:' + colorFn(v) + '"></i><span>' + esc(v.label || v[0] || v) + '</span></button>').join(''); };
-  sw('#swFront', FRONT_COLORS, st.s.front, v => v.wood ? 'linear-gradient(90deg,' + v.color + ',#00000022,' + v.color + ')' : v.color, 'front');
-  sw('#swTop', WORKTOPS, st.s.worktop, v => v.tex === 'marble' ? 'linear-gradient(135deg,#f3f1ed 40%,#a9a59f 45%,#f3f1ed 52%)' : v.tex === 'terrazzo' ? 'radial-gradient(circle at 30% 30%,#c46f4f 6%,transparent 7%),radial-gradient(circle at 70% 60%,#6b8f7a 6%,transparent 7%),' + v.color : v.color, 'worktop');
-  sw('#swWall', WALL_COLORS, st.s.wall, v => v[1], 'wall');
-  fillSelect($('#fStyle'), FRONT_STYLES, st.s.style); fillSelect($('#fHandle'), HANDLES, st.s.handle); fillSelect($('#fFloor'), FLOORS, st.s.floor);
+  const sw = (id, obj, val, colorFn, key, prefix) => { $(id).innerHTML = Object.entries(obj).map(([k, v]) => '<button class="sw' + (k === val ? ' on' : '') + '" data-k="' + key + '" data-v="' + k + '" title="' + esc(t(prefix + k)) + '"><i style="background:' + colorFn(v) + '"></i><span>' + esc(t(prefix + k)) + '</span></button>').join(''); };
+  sw('#swFront', FRONT_COLORS, st.s.front, v => v.wood ? 'linear-gradient(90deg,' + v.color + ',#00000022,' + v.color + ')' : v.color, 'front', 'color.');
+  sw('#swTop', WORKTOPS, st.s.worktop, v => v.tex === 'marble' ? 'linear-gradient(135deg,#f3f1ed 40%,#a9a59f 45%,#f3f1ed 52%)' : v.tex === 'terrazzo' ? 'radial-gradient(circle at 30% 30%,#c46f4f 6%,transparent 7%),radial-gradient(circle at 70% 60%,#6b8f7a 6%,transparent 7%),' + v.color : v.color, 'worktop', 'top.');
+  sw('#swWall', WALL_COLORS, st.s.wall, v => v, 'wall', 'wall.');
+  fillSelect($('#fStyle'), FRONT_STYLES, st.s.style, 'style.'); fillSelect($('#fHandle'), HANDLES, st.s.handle, 'handle.'); fillSelect($('#fFloor'), FLOORS, st.s.floor, 'floor.');
 }
 $('#finish').onclick = e => { const b = e.target.closest('.sw'); if (b) commit(() => { st.s[b.dataset.k] = b.dataset.v; }); };
 $('#fStyle').onchange = e => commit(() => st.s.style = e.target.value);
@@ -127,27 +133,27 @@ $('#fFloor').onchange = e => commit(() => st.s.floor = e.target.value);
 function partsList() {
   const groups = new Map();
   for (const it of st.items) { if (!activeRuns(st).includes(it.r)) continue; const d = dims(it, st.s); const key = it.f + '|' + it.w + '|' + (it.hinge || ''); const F = FAMILIES[it.f];
-    if (!groups.has(key)) groups.set(key, { code: F.short + '-' + it.w / 10 + (it.hinge === 'R' ? 'R' : ''), name: F.label, size: it.w + ' × ' + d.h + ' × ' + d.d, n: 0, runs: new Set() });
+    if (!groups.has(key)) groups.set(key, { code: F.short + '-' + it.w / 10 + (it.hinge === 'R' ? 'R' : ''), name: t('fam.' + it.f), size: it.w + ' × ' + d.h + ' × ' + d.d, n: 0, runs: new Set() });
     const g = groups.get(key); g.n++; g.runs.add(it.r); }
   const rows = [...groups.values()].sort((a, b) => a.code.localeCompare(b.code));
-  const wt = worktops(st).map(w => ({ code: 'WB', name: 'Werkblad ' + WORKTOPS[st.s.worktop].label.toLowerCase() + ' (' + RUN_LABELS[w.r].toLowerCase() + ')', size: Math.round(w.len) + ' × ' + w.depth + ' × ' + st.s.worktopT, n: 1, runs: new Set([w.r]) }));
+  const wt = worktops(st).map(w => ({ code: 'WB', name: t('part.worktop', { mat: t('top.' + st.s.worktop).toLowerCase(), run: t('run.' + w.r).toLowerCase() }), size: Math.round(w.len) + ' × ' + w.depth + ' × ' + st.s.worktopT, n: 1, runs: new Set([w.r]) }));
   const plinth = st.items.filter(i => FAMILIES[i.f].layer !== 'wall' && activeRuns(st).includes(i.r)).reduce((a, i) => a + i.w, 0);
-  const extra = plinth ? [{ code: 'PL', name: 'Plint (zwart)', size: 'totaal ' + plinth + ' mm × ' + st.s.plinth, n: 1, runs: new Set() }] : [];
+  const extra = plinth ? [{ code: 'PL', name: t('part.plinth'), size: t('part.plinthSize', { n: plinth, h: st.s.plinth }), n: 1, runs: new Set() }] : [];
   return [...rows, ...wt, ...extra];
 }
 function renderSummary() {
   const rows = partsList();
-  $('#parts').innerHTML = '<table><thead><tr><th>Code</th><th>Omschrijving</th><th>B × H × D (mm)</th><th>Aantal</th></tr></thead><tbody>' +
-    rows.map(r => '<tr><td>' + r.code + '</td><td>' + esc(r.name) + '</td><td>' + r.size + '</td><td>' + r.n + '</td></tr>').join('') + '</tbody></table>';
+  $('#parts').innerHTML = '<table><thead><tr><th>' + esc(t('sum.code')) + '</th><th>' + esc(t('sum.desc')) + '</th><th>' + esc(t('sum.size')) + '</th><th>' + esc(t('sum.qty')) + '</th></tr></thead><tbody>' +
+    rows.map(r => '<tr><td>' + r.code + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.size) + '</td><td>' + r.n + '</td></tr>').join('') + '</tbody></table>';
   const s = st.s;
-  $('#specs').innerHTML = [['Fronten', FRONT_COLORS[s.front].label + ', ' + FRONT_STYLES[s.style].toLowerCase()], ['Greep', HANDLES[s.handle]], ['Werkblad', WORKTOPS[s.worktop].label + ', ' + s.worktopT + ' mm'], ['Werkhoogte', (s.plinth + 720 + s.worktopT) + ' mm'], ['Bovenlijn kasten', s.wallTop + ' mm'], ['Ruimte', st.room.W + ' × ' + st.room.D + ' × ' + st.room.H + ' mm']]
-    .map(([a, b]) => '<div><span>' + a + '</span><b>' + esc(b) + '</b></div>').join('');
+  $('#specs').innerHTML = [[t('sum.fronts'), t('color.' + s.front) + ', ' + t('style.' + s.style).toLowerCase()], [t('sum.handle'), t('handle.' + s.handle)], [t('sum.worktop'), t('top.' + s.worktop) + ', ' + s.worktopT + ' mm'], [t('sum.workH'), (s.plinth + 720 + s.worktopT) + ' mm'], [t('sum.topLine'), s.wallTop + ' mm'], [t('sum.room'), st.room.W + ' × ' + st.room.D + ' × ' + st.room.H + ' mm']]
+    .map(([a, b]) => '<div><span>' + esc(a) + '</span><b>' + esc(b) + '</b></div>').join('');
 }
 
 function renderIssues() {
   const list = issues(st); const el = $('#issues');
   el.hidden = !list.length;
-  el.innerHTML = list.length ? '<b>' + list.length + ' aandachtspunt' + (list.length > 1 ? 'en' : '') + '</b> ' + list.slice(0, 3).map(i => '<button data-u="' + i.u + '">' + esc(i.t) + '</button>').join('') : '';
+  el.innerHTML = list.length ? '<b>' + esc(t(list.length === 1 ? 'issues.one' : 'issues.other', { n: list.length })) + '</b> ' + list.slice(0, 3).map(i => '<button data-u="' + i.u + '">' + esc(t(i.k)) + '</button>').join('') : '';
   return list.map(i => i.u);
 }
 $('#issues').onclick = e => { const b = e.target.closest('[data-u]'); if (b) { sel = b.dataset.u; render(true); } };
@@ -177,7 +183,7 @@ function setStep(n) { $$('.step').forEach(b => b.classList.toggle('on', b.datase
 $('#steps').onclick = e => { const b = e.target.closest('.step'); if (b) setStep(b.dataset.step); };
 $$('[data-next]').forEach(b => b.onclick = () => setStep(b.dataset.next));
 function setView(v) { view = v; $$('.vbtn').forEach(b => b.classList.toggle('on', b.dataset.view === v)); $('#plan').hidden = v !== 'plan'; $('#stage').classList.toggle('hidden3d', v === 'plan'); if (v !== 'plan' && scene3d) scene3d.view(v); }
-$('#views').onclick = e => { const b = e.target.closest('.vbtn'); if (b) { if (!scene3d && b.dataset.view !== 'plan') return toast('3D is op dit apparaat niet beschikbaar.'); setView(b.dataset.view); } };
+$('#views').onclick = e => { const b = e.target.closest('.vbtn'); if (b) { if (!scene3d && b.dataset.view !== 'plan') return toast(t('toast.no3d')); setView(b.dataset.view); } };
 $('#dimsT').onchange = e => scene3d?.setDims(e.target.checked);
 
 function render(rebuild3d = true) {
@@ -185,27 +191,28 @@ function render(rebuild3d = true) {
   const bad = renderIssues(); renderPlan(bad);
   if (scene3d && rebuild3d) scene3d.rebuild(st, sel, bad);
   $('#undo').disabled = !undo.length; $('#redo').disabled = !redo.length;
-  $('#count').textContent = st.items.length + ' onderdelen';
+  $('#count').textContent = t(st.items.length === 1 ? 'count.one' : 'count.other', { n: st.items.length });
+  renderStarters();
   if (!$('[data-pane="4"]').hidden) renderSummary();
 }
 
 // ---------- opslaan / delen ----------
-$('#saveBtn').onclick = () => { const name = prompt('Naam van dit ontwerp:', 'Mijn keuken ' + new Date().toLocaleDateString('nl-NL')); if (!name) return; const all = JSON.parse(localStorage.getItem(LS + '-saved') || '{}'); all[name] = { at: Date.now(), st }; localStorage.setItem(LS + '-saved', JSON.stringify(all)); toast('Opgeslagen op dit apparaat als "' + name + '".'); };
-$('#loadBtn').onclick = () => {
+$('#saveBtn').onclick = () => { const name = prompt(t('save.prompt'), t('save.default') + new Date().toLocaleDateString(locale())); if (!name) return; const all = JSON.parse(localStorage.getItem(LS + '-saved') || '{}'); all[name] = { at: Date.now(), st }; localStorage.setItem(LS + '-saved', JSON.stringify(all)); toast(t('toast.saved', { name })); };
+function fillLoadList() {
   const all = JSON.parse(localStorage.getItem(LS + '-saved') || '{}'); const names = Object.keys(all);
-  const dlg = $('#loadDlg'); $('#loadList').innerHTML = names.length ? names.map(n => '<li><button class="btn ghost" data-n="' + esc(n) + '">' + esc(n) + '<small>' + new Date(all[n].at).toLocaleString('nl-NL') + '</small></button><button class="btn danger" data-del="' + esc(n) + '">×</button></li>').join('') : '<li class="muted">Nog geen opgeslagen ontwerpen op dit apparaat.</li>';
-  dlg.showModal();
-};
+  $('#loadList').innerHTML = names.length ? names.map(n => '<li><button class="btn ghost" data-n="' + esc(n) + '">' + esc(n) + '<small>' + new Date(all[n].at).toLocaleString(locale()) + '</small></button><button class="btn danger" data-del="' + esc(n) + '">×</button></li>').join('') : '<li class="muted">' + esc(t('load.empty')) + '</li>';
+}
+$('#loadBtn').onclick = () => { fillLoadList(); $('#loadDlg').showModal(); };
 $('#loadList').onclick = e => {
   const all = JSON.parse(localStorage.getItem(LS + '-saved') || '{}');
   const b = e.target.closest('[data-n]'), d = e.target.closest('[data-del]');
-  if (b) { commit(() => { st = clone(all[b.dataset.n].st); sel = null; }); $('#loadDlg').close(); toast('Ontwerp geladen.'); }
+  if (b) { commit(() => { st = clone(all[b.dataset.n].st); sel = null; }); $('#loadDlg').close(); toast(t('toast.loaded')); }
   if (d) { delete all[d.dataset.del]; localStorage.setItem(LS + '-saved', JSON.stringify(all)); $('#loadBtn').click(); }
 };
 $('#shareBtn').onclick = async () => {
-  const url = location.origin + location.pathname + '#d=' + encode(st);
-  try { await navigator.clipboard.writeText(url); toast('Deellink gekopieerd. Iedereen met de link ziet dit ontwerp.'); }
-  catch { prompt('Kopieer deze link:', url); }
+  const url = location.origin + location.pathname + '?lang=' + getLang() + '#d=' + encode(st);
+  try { await navigator.clipboard.writeText(url); toast(t('toast.shared')); }
+  catch { prompt(t('save.copyPrompt'), url); }
 };
 $('#newBtn').onclick = () => commit(() => { st = starter('leeg'); sel = null; });
 
@@ -213,22 +220,36 @@ $('#newBtn').onclick = () => commit(() => { st = starter('leeg'); sel = null; })
 $('#pdfBtn').onclick = () => {
   const img = scene3d ? scene3d.snapshot() : '';
   const runs = activeRuns(st).filter(r => st.items.some(i => i.r === r));
-  const date = new Date().toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' });
-  const head = t => '<header class="ph"><div><b>BlinckyBill</b> Keukens</div><div>' + t + '</div><div>' + date + '</div></header>';
-  const foot = '<footer class="pf">Indicatief ontwerp. Maten, inbouwapparatuur, ventilatie en aansluitingen worden bij het inmeten gecontroleerd. Prijs op aanvraag.</footer>';
+  renderSummary();
+  const date = new Date().toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
+  const head = title => '<header class="ph"><div><b>BlinckyBill</b> Keukens</div><div>' + esc(title) + '</div><div>' + esc(date) + '</div></header>';
+  const foot = '<footer class="pf">' + esc(t('pdf.foot')) + '</footer>';
   $('#print').innerHTML =
-    '<section class="pg">' + head('Keukenontwerp') + (img ? '<img class="pimg" src="' + img + '">' : '') + '<div class="pspecs">' + $('#specs').innerHTML + '</div>' + foot + '</section>' +
-    '<section class="pg">' + head('Plattegrond') + planSVG(st, null, []) + foot + '</section>' +
-    runs.map(r => '<section class="pg">' + head('Montageblad · ' + RUN_LABELS[r] + ' (maten vanaf begin wand)') + elevationSVG(st, r) + foot + '</section>').join('') +
-    '<section class="pg">' + head('Stuklijst') + $('#parts').innerHTML + foot + '</section>';
+    '<section class="pg">' + head(t('pdf.design')) + (img ? '<img class="pimg" src="' + img + '">' : '') + '<div class="pspecs">' + $('#specs').innerHTML + '</div>' + foot + '</section>' +
+    '<section class="pg">' + head(t('pdf.plan')) + planSVG(st, null, []) + foot + '</section>' +
+    runs.map(r => '<section class="pg">' + head(t('pdf.sheet', { run: t('run.' + r) })) + elevationSVG(st, r) + foot + '</section>').join('') +
+    '<section class="pg">' + head(t('pdf.parts')) + $('#parts').innerHTML + foot + '</section>';
   setTimeout(() => print(), 300);
 };
 
 // ---------- start ----------
-let scene3d = null, xr = null;
+let scene3d = null, xr = null, xrKind = 'both';
+function updateXrLabel() {
+  const span = $('#xrBtn span');
+  if (span) span.textContent = t(xrKind === 'ar' ? 'xr.ar' : xrKind === 'vr' ? 'xr.vr' : 'xr.both');
+}
+$('#langSwitch').onclick = e => {
+  const b = e.target.closest('[data-lang]');
+  if (b && b.dataset.lang !== getLang()) setLang(b.dataset.lang, { updateUrl: true });
+};
+onLang(() => {
+  render(!!scene3d);
+  updateXrLabel();
+  if ($('#loadDlg').open) fillLoadList();
+});
 function load() {
   const m = location.hash.match(/#d=([\w-]+)/);
-  if (m) { try { st = decode(m[1]); history.replaceState(null, '', location.pathname); toast('Gedeeld ontwerp geopend.'); return; } catch { toast('Deze deellink is ongeldig.'); } }
+  if (m) { try { st = decode(m[1]); history.replaceState(null, '', location.pathname + location.search); toast(t('toast.opened')); return; } catch { toast(t('toast.badLink')); } }
   try { const s = JSON.parse(localStorage.getItem(LS)); if (s && s.v === 1) { st = s; return; } } catch {}
   st = starter('L');
 }
@@ -249,8 +270,10 @@ load();
     xr = setupXR(scene3d, () => st, toast);
     const sup = await xrSupport();
     const b = $('#xrBtn'); b.hidden = false;
-    b.querySelector('span').textContent = sup.ar ? 'Bekijk in AR' : sup.vr ? 'Bekijk in VR' : 'Bekijk in VR/AR';
+    xrKind = sup.ar ? 'ar' : sup.vr ? 'vr' : 'both';
+    updateXrLabel();
     b.onclick = () => (sup.ar || sup.vr) ? xr.start() : $('#xrDlg').showModal();
   } catch (e) { console.warn('XR niet beschikbaar', e); }
 })();
 render(false);
+updateXrLabel();

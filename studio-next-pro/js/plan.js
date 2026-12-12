@@ -1,5 +1,6 @@
 import { FAMILIES, dims, frontsFor } from './catalog.js';
-import { runGeom, activeRuns, worktops, RUN_LABELS } from './model.js';
+import { runGeom, activeRuns, worktops } from './model.js';
+import { t } from './i18n.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function dimLine(x1, y1, x2, y2, label, off, vertical) {
@@ -64,9 +65,9 @@ export function planSVG(st, sel, bad = [], forPrint = false) {
       if (r === 'I') o += dimLine(R.o[0] + a, R.o[1] + 680, R.o[0] + b, R.o[1] + 680, Math.round(b - a), 140, false);
     }
   }
-  o += dimLine(0, -100, W, -100, 'Totaal ' + W, -420, false);
-  o += dimLine(W + 100, 0, W + 100, D, 'Totaal ' + D, 420, true);
-  o += '<text x="' + W / 2 + '" y="' + (D + 260) + '" text-anchor="middle" class="rl">PLATTEGROND · MATEN IN MM</text>';
+  o += dimLine(0, -100, W, -100, esc(t('plan.total', { n: W })), -420, false);
+  o += dimLine(W + 100, 0, W + 100, D, esc(t('plan.total', { n: D })), 420, true);
+  o += '<text x="' + W / 2 + '" y="' + (D + 260) + '" text-anchor="middle" class="rl">' + esc(t('plan.caption')) + '</text>';
   return o + '</svg>';
 }
 

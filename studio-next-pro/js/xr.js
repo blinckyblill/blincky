@@ -1,6 +1,7 @@
 // WebXR voor Meta Quest 3: immersive-ar (passthrough) met immersive-vr als terugval.
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
+import { t } from './i18n.js';
 
 export async function xrSupport() {
   if (!navigator.xr || !window.isSecureContext) return { ar: false, vr: false };
@@ -66,7 +67,7 @@ export function setupXR(S, getState, toast) {
     pivot.rotation.y = Math.atan2(head.x - p.x, head.z - p.z); // voorkant naar de gebruiker
     pivot.visible = true; placed = true; reticle.visible = false;
     if (hitSource) { hitSource.cancel?.(); hitSource = null; }
-    toast('Keuken geplaatst op ware grootte. Knijp en sleep om te verplaatsen, thumbstick om te draaien.');
+    toast(t('xr.placed'));
   }
 
   function attachWorld(st) {
@@ -82,12 +83,12 @@ export function setupXR(S, getState, toast) {
   async function start(preferred) {
     const sup = await xrSupport();
     const m = preferred || (sup.ar ? 'ar' : sup.vr ? 'vr' : null);
-    if (!m) { toast('VR/AR werkt in de browser van een Meta Quest of op een ander WebXR-apparaat.'); return; }
+    if (!m) { toast(t('xr.need')); return; }
     const opt = m === 'ar'
       ? { requiredFeatures: ['local-floor'], optionalFeatures: ['hit-test', 'hand-tracking', 'plane-detection'] }
       : { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'bounded-floor'] };
     try { session = await navigator.xr.requestSession('immersive-' + m, opt); }
-    catch (e) { if (m === 'ar' && sup.vr) return start('vr'); toast('Kon de VR/AR-sessie niet starten.'); return; }
+    catch (e) { if (m === 'ar' && sup.vr) return start('vr'); toast(t('xr.fail')); return; }
     mode = m; placed = m === 'vr';
     const st = getState(); attachWorld(st);
     prevBg = scene.background;

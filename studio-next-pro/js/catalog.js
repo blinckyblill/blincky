@@ -6,35 +6,35 @@ export const WALL_D = 330;
 export const TALL_D = 560;
 
 export const CATEGORIES = [
-  { id: 'onder', label: 'Onderkasten' },
-  { id: 'boven', label: 'Bovenkasten' },
-  { id: 'hoog', label: 'Hoge kasten' },
-  { id: 'apparaat', label: 'Apparatuur' },
-  { id: 'overig', label: 'Hoek & passtukken' },
+  { id: 'onder' },
+  { id: 'boven' },
+  { id: 'hoog' },
+  { id: 'apparaat' },
+  { id: 'overig' },
 ];
 
 // layer: base = op de vloer onder werkblad, wall = boven, tall = vloer tot bovenlijn
 export const FAMILIES = {
-  'base-door':   { cat: 'onder', layer: 'base', label: 'Onderkast met deur', short: 'OD', widths: [300, 400, 450, 500, 600, 800, 900, 1000], def: 600, layout: 'door' },
-  'base-drawers':{ cat: 'onder', layer: 'base', label: 'Ladekast, 3 laden', short: 'OL', widths: [400, 500, 600, 800, 900, 1000, 1200], def: 800, layout: 'drawers3' },
-  'base-pan':    { cat: 'onder', layer: 'base', label: 'Pannenlades, 2 laden', short: 'OP', widths: [600, 800, 900, 1000, 1200], def: 900, layout: 'drawers2' },
-  'base-sink':   { cat: 'apparaat', layer: 'base', label: 'Spoelkast met spoelbak en kraan', short: 'SP', widths: [600, 800, 900, 1000], def: 800, layout: 'sink', fixtures: ['sink', 'tap'] },
-  'base-hob':    { cat: 'apparaat', layer: 'base', label: 'Kookplaatkast met inductie', short: 'KP', widths: [600, 800, 900], def: 800, layout: 'drawers2', fixtures: ['hob'] },
-  'base-oven':   { cat: 'apparaat', layer: 'base', label: 'Onderkast met oven', short: 'OO', widths: [600], def: 600, layout: 'oven-under' },
-  'base-dw':     { cat: 'apparaat', layer: 'base', label: 'Vaatwasser, volledig integreerbaar', short: 'VW', widths: [450, 600], def: 600, layout: 'dw' },
-  'base-blind':  { cat: 'overig', layer: 'base', label: 'Blinde hoekkast', short: 'BH', widths: [1000, 1100, 1200], def: 1100, layout: 'blind' },
-  'base-open':   { cat: 'overig', layer: 'base', label: 'Open onderkast', short: 'OK', widths: [200, 300, 400], def: 300, layout: 'open' },
-  'filler':      { cat: 'overig', layer: 'base', label: 'Passtuk onder', short: 'PS', widths: [30, 50, 70, 100, 150], def: 50, layout: 'filler' },
-  'wall-door':   { cat: 'boven', layer: 'wall', label: 'Bovenkast met deur', short: 'BD', widths: [300, 400, 450, 500, 600, 800, 900, 1000], def: 600, layout: 'wdoor', h: 720 },
-  'wall-flap':   { cat: 'boven', layer: 'wall', label: 'Klepkast', short: 'BK', widths: [600, 800, 900, 1000, 1200], def: 900, layout: 'flap', h: 360 },
-  'wall-hood':   { cat: 'apparaat', layer: 'wall', label: 'Afzuigkast met vlakscherm-kap', short: 'AK', widths: [600, 900], def: 600, layout: 'hood', h: 360, fixtures: ['hood'] },
-  'wall-open':   { cat: 'boven', layer: 'wall', label: 'Open wandkast', short: 'BO', widths: [300, 400, 600, 800], def: 600, layout: 'open', h: 720 },
-  'wall-shelf':  { cat: 'boven', layer: 'wall', label: 'Wandplank', short: 'WP', widths: [600, 800, 1000, 1200], def: 800, layout: 'shelf', h: 40, depth: 250 },
-  'wall-filler': { cat: 'overig', layer: 'wall', label: 'Passtuk boven', short: 'PB', widths: [30, 50, 70, 100], def: 50, layout: 'filler', h: 720 },
-  'tall-fridge': { cat: 'apparaat', layer: 'tall', label: 'Hoge kast met inbouw koel-vriescombinatie', short: 'HK', widths: [600], def: 600, layout: 'fridge' },
-  'tall-oven':   { cat: 'apparaat', layer: 'tall', label: 'Hoge kast met oven en combi-magnetron', short: 'HO', widths: [600], def: 600, layout: 'tall-oven' },
-  'tall-pantry': { cat: 'hoog', layer: 'tall', label: 'Hoge voorraadkast', short: 'HV', widths: [300, 400, 450, 500, 600], def: 600, layout: 'tall-doors' },
-  'tall-broom':  { cat: 'hoog', layer: 'tall', label: 'Hoge kast met binnenlades', short: 'HL', widths: [450, 600], def: 600, layout: 'tall-doors' },
+  'base-door':   { cat: 'onder', layer: 'base', short: 'OD', widths: [300, 400, 450, 500, 600, 800, 900, 1000], def: 600, layout: 'door' },
+  'base-drawers':{ cat: 'onder', layer: 'base', short: 'OL', widths: [400, 500, 600, 800, 900, 1000, 1200], def: 800, layout: 'drawers3' },
+  'base-pan':    { cat: 'onder', layer: 'base', short: 'OP', widths: [600, 800, 900, 1000, 1200], def: 900, layout: 'drawers2' },
+  'base-sink':   { cat: 'apparaat', layer: 'base', short: 'SP', widths: [600, 800, 900, 1000], def: 800, layout: 'sink', fixtures: ['sink', 'tap'] },
+  'base-hob':    { cat: 'apparaat', layer: 'base', short: 'KP', widths: [600, 800, 900], def: 800, layout: 'drawers2', fixtures: ['hob'] },
+  'base-oven':   { cat: 'apparaat', layer: 'base', short: 'OO', widths: [600], def: 600, layout: 'oven-under' },
+  'base-dw':     { cat: 'apparaat', layer: 'base', short: 'VW', widths: [450, 600], def: 600, layout: 'dw' },
+  'base-blind':  { cat: 'overig', layer: 'base', short: 'BH', widths: [1000, 1100, 1200], def: 1100, layout: 'blind' },
+  'base-open':   { cat: 'overig', layer: 'base', short: 'OK', widths: [200, 300, 400], def: 300, layout: 'open' },
+  'filler':      { cat: 'overig', layer: 'base', short: 'PS', widths: [30, 50, 70, 100, 150], def: 50, layout: 'filler' },
+  'wall-door':   { cat: 'boven', layer: 'wall', short: 'BD', widths: [300, 400, 450, 500, 600, 800, 900, 1000], def: 600, layout: 'wdoor', h: 720 },
+  'wall-flap':   { cat: 'boven', layer: 'wall', short: 'BK', widths: [600, 800, 900, 1000, 1200], def: 900, layout: 'flap', h: 360 },
+  'wall-hood':   { cat: 'apparaat', layer: 'wall', short: 'AK', widths: [600, 900], def: 600, layout: 'hood', h: 360, fixtures: ['hood'] },
+  'wall-open':   { cat: 'boven', layer: 'wall', short: 'BO', widths: [300, 400, 600, 800], def: 600, layout: 'open', h: 720 },
+  'wall-shelf':  { cat: 'boven', layer: 'wall', short: 'WP', widths: [600, 800, 1000, 1200], def: 800, layout: 'shelf', h: 40, depth: 250 },
+  'wall-filler': { cat: 'overig', layer: 'wall', short: 'PB', widths: [30, 50, 70, 100], def: 50, layout: 'filler', h: 720 },
+  'tall-fridge': { cat: 'apparaat', layer: 'tall', short: 'HK', widths: [600], def: 600, layout: 'fridge' },
+  'tall-oven':   { cat: 'apparaat', layer: 'tall', short: 'HO', widths: [600], def: 600, layout: 'tall-oven' },
+  'tall-pantry': { cat: 'hoog', layer: 'tall', short: 'HV', widths: [300, 400, 450, 500, 600], def: 600, layout: 'tall-doors' },
+  'tall-broom':  { cat: 'hoog', layer: 'tall', short: 'HL', widths: [450, 600], def: 600, layout: 'tall-doors' },
 };
 
 export function famOf(item) { return FAMILIES[item.f]; }
@@ -93,23 +93,23 @@ export function frontsFor(item, s) {
 }
 
 export const FRONT_COLORS = {
-  'wit':        { label: 'Zijdemat wit', color: '#f1efea', rough: 0.55 },
-  'kasjmier':   { label: 'Kasjmier', color: '#d9cdb9', rough: 0.6 },
-  'salie':      { label: 'Saliegroen', color: '#9aa58e', rough: 0.6 },
-  'nachtblauw': { label: 'Nachtblauw', color: '#28364a', rough: 0.5 },
-  'antraciet':  { label: 'Antraciet', color: '#3a3c3f', rough: 0.55 },
-  'zwart':      { label: 'Mat zwart', color: '#1d1d1e', rough: 0.7 },
-  'eiken':      { label: 'Eiken naturel', color: '#c19a6b', wood: 'oak', rough: 0.65 },
-  'noten':      { label: 'Notenhout', color: '#6e4a33', wood: 'walnut', rough: 0.6 },
+  'wit':        { color: '#f1efea', rough: 0.55 },
+  'kasjmier':   { color: '#d9cdb9', rough: 0.6 },
+  'salie':      { color: '#9aa58e', rough: 0.6 },
+  'nachtblauw': { color: '#28364a', rough: 0.5 },
+  'antraciet':  { color: '#3a3c3f', rough: 0.55 },
+  'zwart':      { color: '#1d1d1e', rough: 0.7 },
+  'eiken':      { color: '#c19a6b', wood: 'oak', rough: 0.65 },
+  'noten':      { color: '#6e4a33', wood: 'walnut', rough: 0.6 },
 };
-export const FRONT_STYLES = { vlak: 'Vlak (modern)', shaker: 'Kader (landelijk)', lamel: 'Verticale lamellen' };
-export const HANDLES = { 'stang-zwart': 'Stang mat zwart', 'stang-rvs': 'Stang RVS', 'knop-messing': 'Knop messing', 'greeploos': 'Greeploos (push-to-open)' };
+export const FRONT_STYLES = ['vlak', 'shaker', 'lamel'];
+export const HANDLES = ['stang-zwart', 'stang-rvs', 'knop-messing', 'greeploos'];
 export const WORKTOPS = {
-  'eiken':    { label: 'Massief eiken', color: '#b98f5e', tex: 'oak', rough: 0.55 },
-  'marmer':   { label: 'Wit marmerlook', color: '#eeece8', tex: 'marble', rough: 0.25 },
-  'beton':    { label: 'Betonlook', color: '#9a9893', tex: 'concrete', rough: 0.8 },
-  'graniet':  { label: 'Zwart graniet', color: '#1c1c1d', tex: 'granite', rough: 0.3 },
-  'terrazzo': { label: 'Terrazzo', color: '#e3ddd3', tex: 'terrazzo', rough: 0.45 },
+  'eiken':    { color: '#b98f5e', tex: 'oak', rough: 0.55 },
+  'marmer':   { color: '#eeece8', tex: 'marble', rough: 0.25 },
+  'beton':    { color: '#9a9893', tex: 'concrete', rough: 0.8 },
+  'graniet':  { color: '#1c1c1d', tex: 'granite', rough: 0.3 },
+  'terrazzo': { color: '#e3ddd3', tex: 'terrazzo', rough: 0.45 },
 };
-export const WALL_COLORS = { warmwit: ['Warm wit', '#ece8e1'], grijs: ['Lichtgrijs', '#d7d6d2'], klei: ['Klei', '#c9b29a'], groen: ['Diepgroen', '#55614f'] };
-export const FLOORS = { eiken: 'Eiken planken', tegel: 'Grijze tegel 60×60', beton: 'Gietvloer' };
+export const WALL_COLORS = { warmwit: '#ece8e1', grijs: '#d7d6d2', klei: '#c9b29a', groen: '#55614f' };
+export const FLOORS = ['eiken', 'tegel', 'beton'];

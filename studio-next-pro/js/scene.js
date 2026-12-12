@@ -185,7 +185,7 @@ export function createScene(host) {
     const ft = getTex(fk).clone(); ft.needsUpdate = true; ft.repeat.set(w / (fk === 'planks' ? 2.4 : fk === 'tiles' ? 1.2 : 2), dd / (fk === 'planks' ? 2.4 : fk === 'tiles' ? 1.2 : 2));
     const floor = new T.Mesh(new T.PlaneGeometry(w, dd), new T.MeshStandardMaterial({ map: ft, roughness: fk === 'tiles' ? 0.5 : 0.75 }));
     floor.rotation.x = -Math.PI / 2; floor.position.set(w / 2, 0, dd / 2); floor.receiveShadow = true; floor.userData.floor = true; room.add(floor);
-    const wm = new T.MeshStandardMaterial({ color: WALL_COLORS[s.wall][1], roughness: 0.95 });
+    const wm = new T.MeshStandardMaterial({ color: WALL_COLORS[s.wall], roughness: 0.95 });
     const wall = (ww, x, z, ry) => { const m = new T.Mesh(new T.PlaneGeometry(ww, hh), wm); m.position.set(x, hh / 2, z); m.rotation.y = ry; m.receiveShadow = true; room.add(m); };
     wall(w, w / 2, 0, 0); // achterwand altijd zichtbaar als referentie
     if (st.room.walls.B || true) wall(dd, 0, dd / 2, Math.PI / 2);
