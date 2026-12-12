@@ -1,7 +1,7 @@
-import { FAMILIES, CATEGORIES, dims, frontsFor, FRONT_COLORS, FRONT_STYLES, HANDLES, WORKTOPS, WALL_COLORS, FLOORS } from './catalog.js?v=6';
-import { starter, STARTERS, activeRuns, runGeom, resolvePos, firstFree, issues, add, worktops, encode, decode, setWallLen, setWallAngle, applyShape, addWall, roomGeom } from './model.js?v=6';
-import { planSVG, elevationSVG, esc } from './plan.js?v=6';
-import { t, initLang, setLang, onLang, getLang, locale } from './i18n.js?v=6';
+import { FAMILIES, CATEGORIES, dims, frontsFor, hobSpec, FRONT_COLORS, FRONT_STYLES, HANDLES, WORKTOPS, WALL_COLORS, FLOORS } from './catalog.js?v=7';
+import { starter, STARTERS, activeRuns, runGeom, resolvePos, firstFree, issues, add, worktops, encode, decode, setWallLen, setWallAngle, applyShape, addWall, roomGeom } from './model.js?v=7';
+import { planSVG, elevationSVG, esc } from './plan.js?v=7';
+import { t, initLang, setLang, onLang, getLang, locale } from './i18n.js?v=7';
 
 initLang();
 
@@ -108,6 +108,11 @@ function renderProps() {
   const F = FAMILIES[it.f];
   const hasHinge = /door|sink|fridge|tall|blind|corner|glass|drawer-door|cooler|oven-one|fridge-oven/.test(F.layout) && (it.w < 800 || F.layer === 'tall' || F.layout === 'blind' || F.layout === 'corner-base');
   const hasInterior = Array.isArray(F.options);
+  const hobOpt = F.hob === 'opt';
+  const hobAlways = !!F.fixtures?.includes('hob');
+  const hobOn = hobAlways || it.hob === 'on';
+  const hobChoices = [600, 800, 900].filter(n => n <= it.w);
+  const hobShown = hobSpec(it);
   P.innerHTML = '<div class="pt">' + thumb(it.f, it.w) + '<div><b>' + esc(t('fam.' + it.f)) + '</b><small>' + F.short + '-' + it.w / 10 + ' · ' + it.w + ' × ' + dims(it, st.s).h + ' × ' + dims(it, st.s).d + ' mm</small></div></div>' +
     '<label>' + esc(t('prop.width')) + '<select id="pw">' + (F.free && !F.widths.includes(it.w) ? F.widths.concat(it.w) : F.widths).map(w => '<option value="' + w + '"' + (w === it.w ? ' selected' : '') + '>' + (F.free ? w + ' mm' : w / 10 + ' cm') + '</option>').join('') + '</select></label>' +
     (F.free ? '<label>' + esc(t('prop.free')) + '<input id="pf" type="number" min="' + F.free[0] + '" max="' + F.free[1] + '" step="1" value="' + it.w + '"></label>' : '') +
@@ -115,17 +120,29 @@ function renderProps() {
     '<label>' + esc(t('prop.pos')) + '<input id="pp" type="number" step="10" value="' + Math.round(it.p) + '"></label>' +
     (hasHinge ? '<label>' + esc(t('prop.hinge')) + '<select id="ph"><option value="L"' + (it.hinge !== 'R' ? ' selected' : '') + '>' + esc(t('prop.hingeL')) + '</option><option value="R"' + (it.hinge === 'R' ? ' selected' : '') + '>' + esc(t('prop.hingeR')) + '</option></select></label>' : '') +
     (hasInterior ? '<label>' + esc(t('prop.interior')) + '<select id="pi">' + F.options.map(k => '<option value="' + k + '"' + ((it.interior || F.options[0]) === k ? ' selected' : '') + '>' + esc(t('opt.' + k)) + '</option>').join('') + '</select></label>' : '') +
+    (hobOpt ? '<label>' + esc(t('prop.hob')) + '<select id="pHob"><option value="none"' + (!hobOn ? ' selected' : '') + '>' + esc(t('prop.hobNone')) + '</option><option value="on"' + (hobOn ? ' selected' : '') + '>' + esc(t('prop.hobOn')) + '</option></select></label>' : '') +
+    (hobOn ? '<label>' + esc(t('prop.hobKind')) + '<select id="pHobKind"><option value="induction"' + (it.hobKind !== 'gas' ? ' selected' : '') + '>' + esc(t('prop.hobInd')) + '</option><option value="gas"' + (it.hobKind === 'gas' ? ' selected' : '') + '>' + esc(t('prop.hobGas')) + '</option></select></label><label>' + esc(t('prop.hobW')) + '<select id="pHobW">' + hobChoices.map(n => '<option value="' + n + '"' + (n === (hobShown ? hobShown.w : 600) ? ' selected' : '') + '>' + (n / 10) + ' cm</option>').join('') + '</select></label>' : '') +
     '<div class="row"><button id="pl" class="btn ghost" title="' + esc(t('prop.left')) + '">◀</button><button id="pd" class="btn ghost">' + esc(t('prop.dup')) + '</button><button id="px" class="btn danger">' + esc(t('prop.del')) + '</button><button id="pR" class="btn ghost" title="' + esc(t('prop.right')) + '">▶</button></div>';
-  const setWidth = raw => { const old = it.w; const min = F.free ? F.free[0] : Math.min(...F.widths); const max = F.free ? F.free[1] : Math.max(...F.widths); it.w = Math.max(min, Math.min(max, Math.round(+raw || old))); const p = resolvePos(st, it, it.p); if (p == null) { it.w = old; toast(t('toast.fit')); } else it.p = p; };
+  const setWidth = raw => { const old = it.w; const min = F.free ? F.free[0] : Math.min(...F.widths); const max = F.free ? F.free[1] : Math.max(...F.widths); it.w = Math.max(min, Math.min(max, Math.round(+raw || old))); const p = resolvePos(st, it, it.p); if (p == null) { it.w = old; toast(t('toast.fit')); } else { it.p = p; if (it.hobW > it.w) it.hobW = [900, 800, 600].find(n => n <= it.w) || 600; } };
   $('#pw').onchange = e => commit(() => setWidth(e.target.value));
   if ($('#pf')) $('#pf').onchange = e => commit(() => setWidth(e.target.value));
   $('#pr').onchange = e => commit(() => { const old = [it.r, it.p]; it.r = e.target.value; const p = firstFree(st, it); if (p == null) { [it.r, it.p] = old; toast(t('toast.wall')); } else it.p = p; });
   $('#pp').onchange = e => commit(() => { const p = resolvePos(st, it, +e.target.value); if (p != null) it.p = p; else toast(t('toast.pos')); });
   if ($('#ph')) $('#ph').onchange = e => commit(() => { it.hinge = e.target.value; });
   if ($('#pi')) $('#pi').onchange = e => commit(() => { it.interior = e.target.value; });
+  if ($('#pHob')) $('#pHob').onchange = e => commit(() => {
+    it.hob = e.target.value === 'on' ? 'on' : 'none';
+    if (it.hob === 'on') {
+      if (it.hobKind !== 'gas') it.hobKind = 'induction';
+      const ok = [600, 800, 900].filter(n => n <= it.w);
+      if (!ok.includes(it.hobW)) it.hobW = ok.includes(600) ? 600 : ok[0];
+    }
+  });
+  if ($('#pHobKind')) $('#pHobKind').onchange = e => commit(() => { it.hobKind = e.target.value === 'gas' ? 'gas' : 'induction'; });
+  if ($('#pHobW')) $('#pHobW').onchange = e => commit(() => { const n = +e.target.value; if ([600, 800, 900].includes(n) && n <= it.w) it.hobW = n; });
   $('#pl').onclick = () => commit(() => { const p = resolvePos(st, it, it.p - 10); if (p != null) it.p = p; });
   $('#pR').onclick = () => commit(() => { const p = resolvePos(st, it, it.p + 10); if (p != null) it.p = p; });
-  $('#pd').onclick = () => { let n; commit(() => { n = add(st, it.f, it.r, it.w, undefined, { hinge: it.hinge, interior: it.interior }); if (n) sel = n.u; }); if (!n) { undo.pop(); toast(t('toast.copy')); } };
+  $('#pd').onclick = () => { let n; commit(() => { n = add(st, it.f, it.r, it.w, undefined, { hinge: it.hinge, interior: it.interior, hob: it.hob, hobKind: it.hobKind, hobW: it.hobW }); if (n) sel = n.u; }); if (!n) { undo.pop(); toast(t('toast.copy')); } };
   $('#px').onclick = removeSel;
 }
 
@@ -216,10 +233,18 @@ function partsList() {
     if (!groups.has(key)) groups.set(key, { code: F.short + '-' + it.w / 10 + (it.hinge === 'R' ? 'R' : ''), name: t('fam.' + it.f), size: it.w + ' × ' + d.h + ' × ' + d.d, n: 0, runs: new Set() });
     const g = groups.get(key); g.n++; g.runs.add(it.r); }
   const rows = [...groups.values()].sort((a, b) => a.code.localeCompare(b.code));
+  const hobs = new Map();
+  for (const it of st.items) {
+    if (!activeRuns(st).includes(it.r)) continue;
+    const h = hobSpec(it); if (!h) continue;
+    const key = h.kind + '|' + h.w;
+    if (!hobs.has(key)) hobs.set(key, { code: (h.kind === 'gas' ? 'KG' : 'KI') + '-' + h.w / 10, name: t(h.kind === 'gas' ? 'part.hobGas' : 'part.hobInd', { w: h.w }), size: h.w + ' mm', n: 0, runs: new Set() });
+    const g = hobs.get(key); g.n++; g.runs.add(it.r);
+  }
   const wt = worktops(st).map(w => ({ code: 'WB', name: t('part.worktop', { mat: t('top.' + st.s.worktop).toLowerCase(), run: t('run.' + w.r).toLowerCase() }), size: Math.round(w.len) + ' × ' + w.depth + ' × ' + st.s.worktopT, n: 1, runs: new Set([w.r]) }));
   const plinth = st.items.filter(i => FAMILIES[i.f].layer !== 'wall' && activeRuns(st).includes(i.r)).reduce((a, i) => a + i.w, 0);
   const extra = plinth ? [{ code: 'PL', name: t('part.plinth'), size: t('part.plinthSize', { n: plinth, h: st.s.plinth }), n: 1, runs: new Set() }] : [];
-  return [...rows, ...wt, ...extra];
+  return [...rows, ...hobs.values(), ...wt, ...extra];
 }
 function renderSummary() {
   const rows = partsList();
@@ -348,7 +373,7 @@ function load() {
 load();
 (async () => {
   try {
-    const { createScene } = await import('./scene.js?v=6');
+    const { createScene } = await import('./scene.js?v=7');
     scene3d = createScene($('#stage'));
   } catch (e) { console.warn('3D niet beschikbaar', e); scene3d = null; }
   if (!scene3d) { $('#no3d').hidden = false; setView('plan'); render(false); return; }
@@ -358,7 +383,7 @@ load();
   scene3d.hooks.onDragEnd = () => { if (dragSnap) { undo.push(dragSnap); redo.length = 0; dragSnap = null; afterChange(); } };
   render(true);
   try {
-    const { setupXR, xrSupport, scanRoom } = await import('./xr.js?v=6');
+    const { setupXR, xrSupport, scanRoom } = await import('./xr.js?v=7');
     xr = setupXR(scene3d, () => st, toast);
     const sup = await xrSupport();
     const b = $('#xrBtn'); b.hidden = false;

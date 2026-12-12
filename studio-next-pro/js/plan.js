@@ -1,6 +1,6 @@
-import { FAMILIES, dims, frontsFor } from './catalog.js?v=6';
-import { runGeom, activeRuns, worktops, roomGeom } from './model.js?v=6';
-import { t } from './i18n.js?v=6';
+import { FAMILIES, dims, frontsFor, hobSpec, hobBurners } from './catalog.js?v=7';
+import { runGeom, activeRuns, worktops, roomGeom } from './model.js?v=7';
+import { t } from './i18n.js?v=7';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function dimLine(x1, y1, x2, y2, label, off, vertical) {
@@ -61,7 +61,23 @@ export function planSVG(st, sel, bad = [], forPrint = false) {
     const f1 = [p1[0] + R.n[0] * d, p1[1] + R.n[1] * d], f2 = [f1[0] + R.dir[0] * it.w, f1[1] + R.dir[1] * it.w];
     if (!isW) o += '<line x1="' + f1[0] + '" y1="' + f1[1] + '" x2="' + f2[0] + '" y2="' + f2[1] + '" stroke="' + stroke + '" stroke-width="24"/>';
     if (F.fixtures?.includes('sink')) o += '<rect x="' + (x + w / 2 - Math.min(w - 160, 760) / 2 * (R.dir[0] ? 1 : 0.6)) + '" y="' + (y + h / 2 - 220 * (R.dir[0] ? 1 : 1.6)) + '" width="' + (R.dir[0] ? Math.min(w - 160, 760) : 440) + '" height="' + (R.dir[0] ? 440 : Math.min(h - 160, 760)) + '" rx="40" fill="#cfd3d6" stroke="#8d9093" stroke-width="8"/>';
-    if (F.fixtures?.includes('hob')) { const cx = x + w / 2, cy = y + h / 2; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => { o += '<circle cx="' + (cx + a * Math.min(w, h) * 0.22) + '" cy="' + (cy + b * Math.min(w, h) * 0.22) + '" r="' + Math.min(w, h) * 0.14 + '" fill="none" stroke="#333" stroke-width="10"/>'; }); }
+    const hob = hobSpec(it);
+    if (hob) {
+      const alongX = Math.abs(R.dir[0]) >= Math.abs(R.dir[1]);
+      const plateW = alongX ? hob.w : Math.min(w, 520);
+      const plateH = alongX ? Math.min(h, 520) : hob.w;
+      const px = alongX ? x + (w - hob.w) / 2 : x + (w - plateW) / 2;
+      const py = alongX ? y + (h - plateH) / 2 : y + (h - hob.w) / 2;
+      o += '<rect x="' + px + '" y="' + py + '" width="' + plateW + '" height="' + plateH + '" rx="18" fill="#16181a" stroke="#3a3a3a" stroke-width="6"/>';
+      for (const b of hobBurners(hob.w)) {
+        const cx = px + b.x * plateW, cy = py + b.z * plateH, rad = b.r * Math.min(plateW, plateH);
+        o += '<circle cx="' + cx + '" cy="' + cy + '" r="' + rad + '" fill="none" stroke="' + (hob.kind === 'gas' ? '#c8a35a' : '#9aa0a6') + '" stroke-width="8"/>';
+        if (hob.kind === 'gas') {
+          o += '<line x1="' + (cx - rad * 1.45) + '" y1="' + cy + '" x2="' + (cx + rad * 1.45) + '" y2="' + cy + '" stroke="#6a6e72" stroke-width="7"/>';
+          o += '<line x1="' + cx + '" y1="' + (cy - rad * 1.45) + '" x2="' + cx + '" y2="' + (cy + rad * 1.45) + '" stroke="#6a6e72" stroke-width="7"/>';
+        }
+      }
+    }
     if (F.layout === 'corner-base' && it.interior !== 'shelf') o += '<circle cx="' + (x + w * 0.35) + '" cy="' + (y + h * 0.45) + '" r="' + Math.min(w, h) * 0.22 + '" fill="none" stroke="#8a8378" stroke-width="8"/>';
     if (F.layout === 'wine') [0.3, 0.5, 0.7].forEach(k => { o += '<circle cx="' + (x + w / 2) + '" cy="' + (y + h * k) + '" r="' + Math.min(w, h) * 0.12 + '" fill="none" stroke="#6d665c" stroke-width="6"/>'; });
     if (F.layout === 'waste') [-1, 1].forEach(s => { o += '<circle cx="' + (x + w / 2 + s * w * 0.18) + '" cy="' + (y + h / 2) + '" r="' + Math.min(w, h) * 0.16 + '" fill="#d5d8da" stroke="#8d9093" stroke-width="6"/>'; });
@@ -109,6 +125,16 @@ export function elevationSVG(st, r) {
         const hx = hingeLeft ? x0 : x1, ox = hingeLeft ? x1 : x0; o += '<polyline points="' + ox + ',' + y0 + ' ' + hx + ',' + (y0 + y1) / 2 + ' ' + ox + ',' + y1 + '" fill="none" stroke="#bbb" stroke-width="4" stroke-dasharray="20 14"/>'; }
     }
     o += '<text x="' + (it.p + it.w / 2) + '" y="' + (Y(d.y + d.h / 2) + 20) + '" text-anchor="middle" class="lb">' + F.short + (it.w >= 300 ? ' ' + Math.round(it.w / 10) : '') + '</text>';
+    const hob = hobSpec(it);
+    if (hob && F.layer === 'base') {
+      const x0 = it.p + (it.w - hob.w) / 2;
+      const top = s.plinth + 720 + s.worktopT;
+      o += '<rect x="' + x0 + '" y="' + (Y(top) - 24) + '" width="' + hob.w + '" height="22" fill="#16181a"/>';
+      if (hob.kind === 'gas') hobBurners(hob.w).forEach(b => {
+        const cx = x0 + b.x * hob.w;
+        o += '<line x1="' + (cx - 36) + '" y1="' + (Y(top) - 24) + '" x2="' + (cx + 36) + '" y2="' + (Y(top) - 2) + '" stroke="#8a8e92" stroke-width="4"/>';
+      });
+    }
   }
   const pts = new Set([0, R.len]); its.forEach(i => { pts.add(i.p); pts.add(i.p + i.w); });
   const arr = [...pts].map(Math.round).sort((a, b) => a - b);

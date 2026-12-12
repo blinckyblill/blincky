@@ -2,8 +2,8 @@ import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { FAMILIES, dims, frontsFor, FRONT_COLORS, WORKTOPS, WALL_COLORS, FRONT_T } from './catalog.js?v=6';
-import { runGeom, activeRuns, worktops, roomGeom } from './model.js?v=6';
+import { FAMILIES, dims, frontsFor, hobSpec, hobBurners, FRONT_COLORS, WORKTOPS, WALL_COLORS, FRONT_T } from './catalog.js?v=7';
+import { runGeom, activeRuns, worktops, roomGeom } from './model.js?v=7';
 
 const MM = 0.001;
 // ---------- procedurele texturen ----------
@@ -82,6 +82,8 @@ export function createScene(host) {
     blackHandle: new T.MeshStandardMaterial({ color: '#1a1a1a', metalness: 0.6, roughness: 0.45 }),
     brass: new T.MeshStandardMaterial({ color: '#c8a35a', metalness: 1, roughness: 0.3 }),
     glass: new T.MeshPhysicalMaterial({ color: '#0d0e10', metalness: 0.2, roughness: 0.08, clearcoat: 1 }),
+    iron: new T.MeshStandardMaterial({ color: '#2a2c2e', metalness: 0.55, roughness: 0.42 }),
+    zone: new T.MeshBasicMaterial({ color: '#8d9196' }),
     vitrine: new T.MeshPhysicalMaterial({ color: '#e7eef0', metalness: 0, roughness: 0.05, transparent: true, opacity: 0.28, depthWrite: false }),
     sel: new T.MeshBasicMaterial({ color: '#c98b2b', transparent: true, opacity: 0.18, depthWrite: false }),
     bad: new T.MeshBasicMaterial({ color: '#d0402b', transparent: true, opacity: 0.3, depthWrite: false }),
@@ -184,10 +186,37 @@ export function createScene(host) {
     return g;
   }
 
+  function drawHob(g, spec, top) {
+    const hw = spec.w * MM, hd = 0.52, zc = 0.31;
+    box(hw, 0.008, hd, M.glass, 0, top + 0.006, zc, g, false);
+    const z0 = zc - hd / 2;
+    for (const b of hobBurners(spec.w)) {
+      const x = (b.x - 0.5) * hw, z = z0 + b.z * hd, rad = Math.max(0.045, b.r * Math.min(hw, hd));
+      if (spec.kind === 'gas') {
+        const cap = new T.Mesh(new T.CylinderGeometry(rad * 0.7, rad * 0.78, 0.014, 24), M.brass);
+        cap.position.set(x, top + 0.016, z); cap.castShadow = true; g.add(cap);
+        const head = new T.Mesh(new T.CylinderGeometry(rad * 0.38, rad * 0.38, 0.008, 16), M.black);
+        head.position.set(x, top + 0.026, z); g.add(head);
+        const len = rad * 2.5;
+        const bx = new T.Mesh(new T.BoxGeometry(len, 0.01, 0.014), M.iron);
+        bx.position.set(x, top + 0.034, z); bx.castShadow = true; g.add(bx);
+        const bz = new T.Mesh(new T.BoxGeometry(0.014, 0.01, len), M.iron);
+        bz.position.set(x, top + 0.034, z); bz.castShadow = true; g.add(bz);
+      } else {
+        const ring = new T.Mesh(new T.RingGeometry(rad * 0.72, rad * 0.88, 40), M.zone);
+        ring.rotation.x = -Math.PI / 2; ring.position.set(x, top + 0.011, z); g.add(ring);
+        const inner = new T.Mesh(new T.RingGeometry(rad * 0.28, rad * 0.4, 28), M.zone);
+        inner.rotation.x = -Math.PI / 2; inner.position.set(x, top + 0.011, z); g.add(inner);
+      }
+    }
+  }
+
   function buildFixtures(it, s, g) {
-    const F = FAMILIES[it.f]; if (!F.fixtures) return; const d = dims(it, s);
+    const F = FAMILIES[it.f]; const d = dims(it, s);
     const top = (s.plinth + 720 + s.worktopT) * MM; const w = d.w * MM;
-    if (F.fixtures.includes('sink')) {
+    const hob = hobSpec(it);
+    if (!F.fixtures?.includes('sink') && !hob) return;
+    if (F.fixtures?.includes('sink')) {
       const sw = Math.min(w - 0.16, 0.76), sd = 0.44, z = 0.3;
       box(sw, 0.004, sd, M.steel, 0, top + 0.002, z, g, false);
       const bowl = new T.Mesh(new T.BoxGeometry(sw - 0.06, 0.006, sd - 0.06), new T.MeshStandardMaterial({ color: '#8d9093', metalness: 1, roughness: 0.4 })); bowl.position.set(0, top + 0.004, z); g.add(bowl);
@@ -197,13 +226,7 @@ export function createScene(host) {
       const arc = new T.Mesh(new T.TorusGeometry(0.09, 0.011, 10, 24, Math.PI), M.steel); arc.rotation.y = -Math.PI / 2; arc.position.set(0, 0.31, 0.09); arc.castShadow = true; tap.add(arc);
       const sp = new T.Mesh(new T.CylinderGeometry(0.011, 0.011, 0.06, 12), M.steel); sp.position.set(0, 0.29, 0.18); tap.add(sp);
     }
-    if (F.fixtures.includes('hob')) {
-      const hw = Math.min(w - 0.06, d.w >= 800 ? 0.78 : 0.59);
-      box(hw, 0.006, 0.52, M.glass, 0, top + 0.003, 0.31, g, false);
-      const ring = new T.MeshBasicMaterial({ color: '#5b5d60' });
-      const zones = d.w >= 800 ? [[-0.26, 0.2], [-0.26, 0.42], [0, 0.31], [0.26, 0.2], [0.26, 0.42]] : [[-0.14, 0.2], [-0.14, 0.42], [0.14, 0.2], [0.14, 0.42]];
-      zones.forEach(([x, z]) => { const r = new T.Mesh(new T.RingGeometry(0.075, 0.08, 40), ring); r.rotation.x = -Math.PI / 2; r.position.set(x * hw / 0.78 * (d.w >= 800 ? 1 : 1.3), top + 0.0065, z); g.add(r); });
-    }
+    if (hob) drawHob(g, hob, top);
   }
 
   let pickables = [];

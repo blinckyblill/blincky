@@ -1,5 +1,5 @@
-import { FAMILIES, dims } from './catalog.js?v=6';
-import { ensureRoom, layoutWalls, setWallLen, setWallAngle, applyShape, addWall, blocksZones } from './room.js?v=6';
+import { FAMILIES, dims } from './catalog.js?v=7';
+import { ensureRoom, layoutWalls, setWallLen, setWallAngle, applyShape, addWall, blocksZones } from './room.js?v=7';
 
 export function defaultState() {
   return {
@@ -170,17 +170,105 @@ export function worktops(st) {
   return res.filter(s => s.b - s.a > 20).map(s => ({ ...s, len: s.b - s.a, depth: s.r === 'I' ? 950 : 640 }));
 }
 
+// Oude studio-snapshots (meters, type/x/z) naar dit model. Onbekende types vallen weg.
+const LEGACY_FAM = [
+  [/wallFill/i, 'wall-filler'], [/tallFill/i, 'tall-filler'], [/fitFiller|^fill/i, 'filler'],
+  [/blind/i, 'base-blind'], [/^corner/i, 'base-corner'], [/^sink/i, 'base-sink'],
+  [/^dish/i, 'base-dw'], [/^oven/i, 'base-oven'], [/^hob/i, 'base-hob'],
+  [/towerFridge|^fridge/i, 'tall-fridge'], [/towerOven|towerCombi/i, 'tall-oven'],
+  [/^tall/i, 'tall-pantry'], [/^hood/i, 'wall-hood'], [/wallShelf/i, 'wall-shelf'],
+  [/^lift|wallLift/i, 'wall-flap'], [/wallHigh/i, 'wall-tall'], [/^wall/i, 'wall-door'],
+  [/fourDraw/i, 'base-drawers4'], [/twoDraw|^draw/i, 'base-drawers'],
+  [/^pull/i, 'base-pullout'], [/^island/i, 'base-drawers'], [/^base/i, 'base-door'],
+];
+function legacyFamily(type) {
+  const name = String(type || '');
+  for (const [re, f] of LEGACY_FAM) if (re.test(name)) return f;
+  return null;
+}
+function legacyWidth(type, size, fam) {
+  const F = FAMILIES[fam];
+  let mm = Array.isArray(size) && Number.isFinite(size[0]) ? Math.round(size[0] * 1000) : 0;
+  if (!mm) { const m = String(type).match(/(\d{2,3})$/); if (m) mm = +m[1] * 10; }
+  if (!F) return mm || 600;
+  if (F.free) return Math.max(F.free[0], Math.min(F.free[1], mm || F.def));
+  if (F.widths.includes(mm)) return mm;
+  return F.widths.slice().sort((a, b) => Math.abs(a - (mm || F.def)) - Math.abs(b - (mm || F.def)))[0];
+}
+function importLegacy(raw) {
+  const st = defaultState();
+  st.room.W = Math.max(400, Math.min(12000, Math.round(raw.w * 1000)));
+  st.room.D = Math.max(400, Math.min(12000, Math.round(raw.d * 1000)));
+  st.room.H = Math.max(1800, Math.min(4500, Math.round((raw.height || 2.6) * 1000)));
+  st.room.walls = { A: false, B: false, C: false };
+  st.room.island.on = false;
+  const pending = [];
+  let iMin = Infinity, iMax = -Infinity, iZ = null;
+  for (const a of raw.items) {
+    const f = legacyFamily(a?.type);
+    if (!f || !Number.isFinite(a.x) || !Number.isFinite(a.z)) continue;
+    const w = legacyWidth(a.type, a.size, f);
+    const depth = Array.isArray(a.size) && Number.isFinite(a.size[2]) ? a.size[2] : (/^wall|hood|lift/i.test(String(a.type)) ? 0.32 : 0.56);
+    const r = ((a.r || 0) % 4 + 4) % 4;
+    const cx = (a.x + raw.w / 2) * 1000;
+    const cz = (a.z + raw.d / 2) * 1000;
+    const hinge = a.hinge === 'right' ? 'R' : 'L';
+    let wall = 'A', p = cx - w / 2, near = true;
+    if (r === 0) { wall = 'A'; p = cx - w / 2; near = (a.z - depth / 2 + raw.d / 2) < 0.25; }
+    else if (r === 1) { wall = 'B'; p = cz - w / 2; near = (a.x - depth / 2 + raw.w / 2) < 0.25; }
+    else if (r === 2) { wall = 'F'; p = st.room.W - cx - w / 2; near = (raw.d / 2 - a.z - depth / 2) < 0.25; }
+    else { wall = 'C'; p = cz - w / 2; near = (raw.w / 2 - a.x - depth / 2) < 0.25; }
+    if (!near) { iMin = Math.min(iMin, cx - w / 2); iMax = Math.max(iMax, cx + w / 2); iZ = cz; pending.push({ f, r: 'I', w, cx, hinge }); continue; }
+    if (wall === 'A' || wall === 'B' || wall === 'C') st.room.walls[wall] = true;
+    pending.push({ f, r: wall, w, p, hinge });
+  }
+  if (iZ != null) {
+    st.room.island.on = true;
+    st.room.island.x = Math.max(0, Math.round(iMin));
+    st.room.island.len = Math.max(600, Math.round(iMax - iMin));
+    st.room.island.z = Math.max(400, Math.round(iZ));
+  }
+  ensureRoom(st);
+  if (pending.some(it => it.r === 'F')) { const fw = st.room.chain.find(w => w.id === 'F'); if (fw) fw.cabs = true; delete st.room._geom; }
+  for (const it of pending) {
+    if (it.r === 'I') it.p = it.cx - it.w / 2 - st.room.island.x;
+    const len = runGeom(st, it.r).len;
+    const p = Math.max(0, Math.min(Math.round(it.p), Math.max(0, len - it.w)));
+    st.items.push({ u: uid(), f: it.f, r: it.r, w: it.w, p, hinge: it.hinge });
+  }
+  const wallOf = { back: 'A', left: 'B', right: 'C', front: 'F' };
+  st.room.openings = [];
+  for (const o of raw.openings || []) {
+    const wall = wallOf[o?.wall];
+    if (!wall || !Number.isFinite(o.offset) || !Number.isFinite(o.width)) continue;
+    const ww = Math.round(o.width * 1000), off = Math.round(o.offset * 1000);
+    const len = runGeom(st, wall).len;
+    st.room.openings.push({
+      id: 'o' + (st.room.openings.length + 1), wall,
+      kind: o.type === 'door' ? 'door' : 'window',
+      p: Math.max(0, wall === 'F' ? len - off - ww : off),
+      w: ww, h: Math.round((o.height || 1) * 1000), sill: Math.round((o.sill || 0) * 1000), d: 120,
+    });
+  }
+  ensureRoom(st);
+  return st;
+}
+
 // compacte deel-link
 export function encode(st) {
   const json = JSON.stringify(st);
   return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 export function decode(str) {
-  const b = str.replace(/-/g, '+').replace(/_/g, '/');
+  let b = str.replace(/-/g, '+').replace(/_/g, '/');
+  if (b.length % 4) b += '='.repeat(4 - (b.length % 4));
   const st = JSON.parse(decodeURIComponent(escape(atob(b))));
-  if (!st || st.v !== 1 || !Array.isArray(st.items)) throw new Error('ongeldig');
-  st.items = st.items.filter(i => FAMILIES[i.f]);
-  ensureRoom(st);
-  return st;
+  if (st && st.v === 1 && Array.isArray(st.items)) {
+    st.items = st.items.filter(i => i && FAMILIES[i.f]);
+    ensureRoom(st);
+    return st;
+  }
+  if (st && st.version === 1 && Array.isArray(st.items) && Number.isFinite(st.w) && Number.isFinite(st.d)) return importLegacy(st);
+  throw new Error('ongeldig');
 }
 export { setWallLen, setWallAngle, applyShape, addWall, layoutWalls };

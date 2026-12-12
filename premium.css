@@ -26,6 +26,11 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
 .nav a:hover,.nav a.active{background:#2a251e;color:#f0d39b}
 .nav a.nav-cta,.nav a.nav-cta.active{background:var(--gold-grad);color:#18140f;box-shadow:0 6px 18px rgba(201,165,106,.18)}
 .nav a.nav-cta:hover{background:#e2c78d;color:#111}
+@media(min-width:1181px){
+  .nav{gap:2px}
+  .nav a{padding:8px 9px;font-size:.84rem}
+  .nav a.nav-cta{margin-left:4px;padding:9px 12px}
+}
 
 /* Hero */
 .hero{position:relative;background:radial-gradient(circle at 78% 28%,#322719 0%,transparent 40%),linear-gradient(125deg,#0f0f0f 5%,#1d1a17 100%);padding:95px 0 90px}

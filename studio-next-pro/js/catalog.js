@@ -20,7 +20,7 @@ export const FAMILIES = {
   'base-pan':    { cat: 'onder', layer: 'base', short: 'OP', widths: [600, 800, 900, 1000, 1200], def: 900, layout: 'drawers2' },
   'base-sink':   { cat: 'apparaat', layer: 'base', short: 'SP', widths: [600, 800, 900, 1000], def: 800, layout: 'sink', fixtures: ['sink', 'tap'] },
   'base-hob':    { cat: 'apparaat', layer: 'base', short: 'KP', widths: [600, 800, 900], def: 800, layout: 'drawers2', fixtures: ['hob'] },
-  'base-oven':   { cat: 'apparaat', layer: 'base', short: 'OO', widths: [600], def: 600, layout: 'oven-under' },
+  'base-oven':   { cat: 'apparaat', layer: 'base', short: 'OO', widths: [600, 800, 900], def: 600, layout: 'oven-under', hob: 'opt' },
   'base-dw':     { cat: 'apparaat', layer: 'base', short: 'VW', widths: [450, 600], def: 600, layout: 'dw' },
   'base-blind':  { cat: 'overig', layer: 'base', short: 'BH', widths: [1000, 1100, 1200], def: 1100, layout: 'blind' },
   'base-open':   { cat: 'overig', layer: 'base', short: 'OK', widths: [200, 300, 400], def: 300, layout: 'open' },
@@ -102,7 +102,19 @@ export function frontsFor(item, s) {
     case 'sink': doors(0, h, w >= 800 ? 2 : 1, '-top'); break;
     case 'drawers3': rows([0.4, 0.4, 0.2]); break;
     case 'drawers2': rows([0.5, 0.5]); break;
-    case 'oven-under': out.push({ x: g / 2, y: g / 2, w: w - g, h: 140 - g, kind: 'drawer', handle: 'top' }); out.push({ x: g / 2, y: 140 + g / 2, w: w - g, h: h - 140 - g, kind: 'oven', handle: 'top' }); break;
+    case 'oven-under': {
+      const ow = Math.min(w, 600), side = (w - ow) / 2;
+      const stack = x => {
+        out.push({ x: x + g / 2, y: g / 2, w: ow - g, h: 140 - g, kind: 'drawer', handle: 'top' });
+        out.push({ x: x + g / 2, y: 140 + g / 2, w: ow - g, h: h - 140 - g, kind: 'oven', handle: 'top' });
+      };
+      if (side > 8) {
+        out.push({ x: g / 2, y: g / 2, w: side - g, h: h - g, kind: 'panel', handle: 'none' });
+        stack(side);
+        out.push({ x: side + ow + g / 2, y: g / 2, w: side - g, h: h - g, kind: 'panel', handle: 'none' });
+      } else stack(0);
+      break;
+    }
     case 'dw': out.push({ x: g / 2, y: g / 2, w: w - g, h: h - g, kind: 'dw', handle: 'top' }); break;
     case 'blind': { const dw = 450; const left = hinge === 'R';
       out.push({ x: (left ? 0 : w - dw) + g / 2, y: g / 2, w: dw - g, h: h - g, kind: 'door', handle: (left ? 'right' : 'left') + '-top' });
@@ -153,6 +165,41 @@ export function frontsFor(item, s) {
     case 'soffit': out.push({ x: 0, y: 0, w, h, kind: 'soffit', handle: 'none' }); break;
   }
   return out;
+}
+
+// Kookplaat op een kast. Ontbreekt het veld, dan blijft een oud ontwerp zoals het was:
+// oven zonder plaat, kookplaatkast op inductie in de kastbreedte.
+export function hobSpec(item) {
+  const F = FAMILIES[item.f];
+  if (!F) return null;
+  const always = !!F.fixtures?.includes('hob');
+  if (F.hob !== 'opt' && !always) return null;
+  if (!always && item.hob !== 'on') return null;
+  const kind = item.hobKind === 'gas' ? 'gas' : 'induction';
+  const choices = [600, 800, 900].filter(n => n <= item.w + 0.5);
+  let w = item.hobW;
+  if (!choices.includes(w)) {
+    if (always && item.hobW == null) w = choices.includes(item.w) ? item.w : (choices[choices.length - 1] || 600);
+    else w = choices.includes(600) ? 600 : (choices[0] || 600);
+  }
+  return { kind, w };
+}
+
+// Posities als fractie van de plaat. 600 mm: vier pitten. 800 en 900: vijf.
+export function hobBurners(width) {
+  if (width >= 800) return [
+    { x: 0.22, z: 0.30, r: 0.12 },
+    { x: 0.22, z: 0.72, r: 0.15 },
+    { x: 0.50, z: 0.50, r: 0.16 },
+    { x: 0.78, z: 0.30, r: 0.12 },
+    { x: 0.78, z: 0.72, r: 0.15 },
+  ];
+  return [
+    { x: 0.28, z: 0.30, r: 0.15 },
+    { x: 0.28, z: 0.70, r: 0.17 },
+    { x: 0.72, z: 0.30, r: 0.15 },
+    { x: 0.72, z: 0.70, r: 0.17 },
+  ];
 }
 
 export const FRONT_COLORS = {
