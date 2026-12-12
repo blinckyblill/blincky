@@ -1,6 +1,6 @@
-import { FAMILIES, dims, frontsFor, hobSpec, hobBurners } from './catalog.js?v=7';
-import { runGeom, activeRuns, worktops, roomGeom } from './model.js?v=7';
-import { t } from './i18n.js?v=7';
+import { FAMILIES, dims, frontsFor, hobSpec, hobBurners } from './catalog.js?v=8';
+import { runGeom, activeRuns, worktops, roomGeom } from './model.js?v=8';
+import { t } from './i18n.js?v=8';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function dimLine(x1, y1, x2, y2, label, off, vertical) {
@@ -48,14 +48,15 @@ export function planSVG(st, sel, bad = [], forPrint = false) {
   }
   const order = st.items.slice().sort((a, b) => (FAMILIES[a.f].layer === 'wall') - (FAMILIES[b.f].layer === 'wall'));
   for (const it of order) {
-    if (!activeRuns(st).includes(it.r)) continue;
+    if (it._hide || !activeRuns(st).includes(it.r)) continue;
     const F = FAMILIES[it.f]; const R = runGeom(st, it.r); const d = dims(it, s).d;
     const p1 = [R.o[0] + R.dir[0] * it.p, R.o[1] + R.dir[1] * it.p];
     const p2 = [p1[0] + R.dir[0] * it.w + R.n[0] * d, p1[1] + R.dir[1] * it.w + R.n[1] * d];
     const x = Math.min(p1[0], p2[0]), y = Math.min(p1[1], p2[1]), w = Math.abs(p2[0] - p1[0]), h = Math.abs(p2[1] - p1[1]);
     const isW = F.layer === 'wall'; const isSel = it.u === sel, isBad = bad.includes(it.u);
     const fill = isW ? 'none' : F.layer === 'tall' ? '#d8d2c8' : '#ffffff';
-    const stroke = isBad ? '#d0402b' : isSel ? '#c98b2b' : isW ? '#8a8378' : '#4a4743';
+    const swapping = st.drop?.kind === 'swap' && st.drop.u === it.u;
+    const stroke = isBad ? '#d0402b' : (isSel || swapping) ? '#c98b2b' : isW ? '#8a8378' : '#4a4743';
     o += '<g data-u="' + it.u + '" class="pi' + (isW ? ' pw' : '') + '"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + fill + '" fill-opacity="' + (isW ? 0 : 1) + '" stroke="' + stroke + '" stroke-width="' + (isSel || isBad ? 22 : 10) + '"' + (isW ? ' stroke-dasharray="40 25"' : '') + '/>';
     // voorkant markering
     const f1 = [p1[0] + R.n[0] * d, p1[1] + R.n[1] * d], f2 = [f1[0] + R.dir[0] * it.w, f1[1] + R.dir[1] * it.w];
@@ -87,6 +88,13 @@ export function planSVG(st, sel, bad = [], forPrint = false) {
     if (!isW && w > 220 && h > 220) o += '<text x="' + (x + w / 2) + '" y="' + (y + h / 2 + 25) + '" text-anchor="middle" class="lb">' + F.short + ' ' + Math.round(it.w / 10) + '</text>';
     o += '</g>';
   }
+  if (st.drop && st.drop.kind === 'insert' && st.drop.run) {
+    const R = runGeom(st, st.drop.run);
+    const p = st.drop.at || 0;
+    const a = [R.o[0] + R.dir[0] * p, R.o[1] + R.dir[1] * p];
+    const b = [a[0] + R.n[0] * 680, a[1] + R.n[1] * 680];
+    o += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="#e3b864" stroke-width="26"/>';
+  }
   // maatketens per wand
   for (const r of activeRuns(st)) {
     const R = runGeom(st, r); const its = st.items.filter(i => i.r === r && FAMILIES[i.f].layer !== 'wall').sort((a, b) => a.p - b.p);
@@ -108,7 +116,7 @@ export function planSVG(st, sel, bad = [], forPrint = false) {
 
 export function elevationSVG(st, r) {
   const s = st.s; const R = runGeom(st, r); const H = st.room.H; const pad = 300;
-  const its = st.items.filter(i => i.r === r);
+  const its = st.items.filter(i => i.r === r && !i._hide);
   let o = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + (-pad) + ' ' + (-pad) + ' ' + (R.len + 2 * pad) + ' ' + (H + 2 * pad + 200) + '" class="elevsvg"><style>.dt{font:600 70px Inter,system-ui,sans-serif;fill:#5e4520}.lb{font:600 56px Inter,system-ui,sans-serif;fill:#333}</style>';
   const Y = y => H - y; // vloer onderaan
   o += '<rect x="0" y="0" width="' + R.len + '" height="' + H + '" fill="#faf8f4" stroke="#ccc" stroke-width="6"/>';
@@ -125,6 +133,7 @@ export function elevationSVG(st, r) {
         const hx = hingeLeft ? x0 : x1, ox = hingeLeft ? x1 : x0; o += '<polyline points="' + ox + ',' + y0 + ' ' + hx + ',' + (y0 + y1) / 2 + ' ' + ox + ',' + y1 + '" fill="none" stroke="#bbb" stroke-width="4" stroke-dasharray="20 14"/>'; }
     }
     o += '<text x="' + (it.p + it.w / 2) + '" y="' + (Y(d.y + d.h / 2) + 20) + '" text-anchor="middle" class="lb">' + F.short + (it.w >= 300 ? ' ' + Math.round(it.w / 10) : '') + '</text>';
+    if (F.layer === 'wall') o += '<text x="' + (it.p + it.w / 2) + '" y="' + (Y(d.y) + 70) + '" text-anchor="middle" class="lb">' + Math.round(d.y) + '</text>';
     const hob = hobSpec(it);
     if (hob && F.layer === 'base') {
       const x0 = it.p + (it.w - hob.w) / 2;

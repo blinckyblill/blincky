@@ -1,8 +1,8 @@
 // WebXR voor Meta Quest 3: immersive-ar (passthrough) met immersive-vr als terugval.
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { t } from './i18n.js?v=7';
-import { planesToRoom } from './room.js?v=7';
+import { t } from './i18n.js?v=8';
+import { planesToRoom } from './room.js?v=8';
 
 export async function xrSupport() {
   if (!navigator.xr || !window.isSecureContext) return { ar: false, vr: false };
@@ -45,13 +45,26 @@ export function setupXR(S, getState, toast) {
     const p = new T.Vector3(); return r.intersectPlane(floorPlane, p) ? p : null;
   }
   let lastTap = 0;
+  function controllerRay(c) {
+    const origin = new T.Vector3().setFromMatrixPosition(c.matrixWorld);
+    c.getWorldQuaternion(tmpQ);
+    const dir = new T.Vector3(0, 0, -1).applyQuaternion(tmpQ).normalize();
+    return new T.Raycaster(origin, dir);
+  }
   function onSelectStart(c) {
     if (mode === 'ar' && !placed) { placeAt(reticle.visible ? new T.Vector3().setFromMatrixPosition(reticle.matrix) : null); return; }
+    if (placed && S.pickAlongRay && S.targetFromRay) {
+      const ray = controllerRay(c);
+      const hit = S.pickAlongRay(ray);
+      const u = hit?.object.userData.u;
+      if (u) { c.userData.item = u; S.hooks.onSelect?.(u); S.hooks.onDrag?.(u, S.targetFromRay(ray, u)); return; }
+    }
     const p = floorHit(c); if (!p) return;
     if (mode === 'ar') { c.userData.drag = { p0: p, pos0: pivot.position.clone(), t: performance.now() }; }
     else c.userData.tele = true;
   }
   function onSelectEnd(c) {
+    if (c.userData.item) { c.userData.item = null; S.hooks.onDragEnd?.(); return; }
     if (c.userData.drag) { const d = c.userData.drag; c.userData.drag = null;
       if (performance.now() - d.t < 250 && pivot.position.distanceTo(d.pos0) < 0.03) { // korte tik
         if (performance.now() - lastTap < 500) { pivot.rotation.y += Math.PI / 4; lastTap = 0; } else lastTap = performance.now(); }
@@ -117,6 +130,7 @@ export function setupXR(S, getState, toast) {
       if (res.length) { const pose = res[0].getPose(ref); reticle.visible = true; reticle.matrix.fromArray(pose.transform.matrix); } else reticle.visible = false;
     }
     ctrls.forEach((c, i) => {
+      if (c.userData.item && S.targetFromRay) { S.hooks.onDrag?.(c.userData.item, S.targetFromRay(controllerRay(c), c.userData.item)); return; }
       if (c.userData.drag) { const p = floorHit(c); if (p) { const d = c.userData.drag; pivot.position.set(d.pos0.x + p.x - d.p0.x, d.pos0.y, d.pos0.z + p.z - d.p0.z); } }
       if (c.userData.tele) { const p = floorHit(c); marker.visible = !!p; if (p) marker.position.copy(p); }
       if (c.userData.squeeze && placed) { pivot.rotation.y = c.userData.squeeze.rot + (yawOf(c) - c.userData.squeeze.yaw); }

@@ -2,8 +2,8 @@ import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { FAMILIES, dims, frontsFor, hobSpec, hobBurners, FRONT_COLORS, WORKTOPS, WALL_COLORS, FRONT_T } from './catalog.js?v=7';
-import { runGeom, activeRuns, worktops, roomGeom } from './model.js?v=7';
+import { FAMILIES, dims, frontsFor, hobSpec, hobBurners, FRONT_COLORS, WORKTOPS, WALL_COLORS, FRONT_T } from './catalog.js?v=8';
+import { runGeom, activeRuns, worktops, roomGeom, interpretPoint } from './model.js?v=8';
 
 const MM = 0.001;
 // ---------- procedurele texturen ----------
@@ -86,6 +86,7 @@ export function createScene(host) {
     zone: new T.MeshBasicMaterial({ color: '#8d9196' }),
     vitrine: new T.MeshPhysicalMaterial({ color: '#e7eef0', metalness: 0, roughness: 0.05, transparent: true, opacity: 0.28, depthWrite: false }),
     sel: new T.MeshBasicMaterial({ color: '#c98b2b', transparent: true, opacity: 0.18, depthWrite: false }),
+    drop: new T.MeshBasicMaterial({ color: '#e3b864' }),
     bad: new T.MeshBasicMaterial({ color: '#d0402b', transparent: true, opacity: 0.3, depthWrite: false }),
   };
   function topMat(s) { const W = WORKTOPS[s.worktop]; const k = 't' + s.worktop; if (!mats[k]) { const m = getTex(W.tex); mats[k] = new T.MeshPhysicalMaterial({ color: W.tex === 'oak' ? '#fff' : '#fff', map: m, roughness: W.rough, clearcoat: W.tex === 'marble' || W.tex === 'granite' ? 0.6 : 0.1, clearcoatRoughness: 0.2 }); } return mats[k]; }
@@ -284,7 +285,7 @@ export function createScene(host) {
     shadowFloor.position.set(((isFinite(minX) ? minX : 0) * MM + bw / 2), 0.001, ((isFinite(minZ) ? minZ : 0) * MM + bd / 2));
 
     for (const it of st.items) {
-      if (!activeRuns(st).includes(it.r)) continue;
+      if (it._hide || !activeRuns(st).includes(it.r)) continue;
       const g = buildCabinet(it, s); buildFixtures(it, s, g); placeGroup(g, st, it); g.userData.u = it.u;
       g.traverse(o => { if (o.isMesh) { o.userData.u = it.u; pickables.push(o); } });
       if (it.u === sel || badSet.has(it.u)) {
@@ -292,6 +293,16 @@ export function createScene(host) {
         hl.position.set(0, d.y * MM + d.h * MM / 2, d.d * MM / 2 + 0.02); hl.raycast = () => {}; g.add(hl);
       }
       kitchen.add(g);
+    }
+    if (st.drop && (st.drop.kind === 'insert' || st.drop.kind === 'swap') && st.drop.run) {
+      const R = runGeom(st, st.drop.run);
+      const at = st.drop.at || 0;
+      const mark = new T.Mesh(new T.BoxGeometry(0.04, 0.9, 0.06), M.drop);
+      const mid = at;
+      mark.position.set((R.o[0] + R.dir[0] * mid) * MM, 1.1, (R.o[1] + R.dir[1] * mid) * MM);
+      mark.position.x += R.n[0] * 0.32; mark.position.z += R.n[1] * 0.32;
+      mark.rotation.y = Math.atan2(R.n[0], R.n[1]);
+      kitchen.add(mark);
     }
     // werkbladen
     for (const seg of worktops(st)) {
@@ -325,7 +336,7 @@ export function createScene(host) {
       dimsGroup.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(ticks), lineMat));
     }
   }
-  let framed = null;
+  let framed = null, viewKind = '3d';
   function camTarget(st, force) {
     const key = st.room.W + 'x' + st.room.D;
     if (framed === key && !force) return; framed = key;
@@ -337,6 +348,7 @@ export function createScene(host) {
     controls.update();
   }
   function view(kind) {
+    viewKind = kind || '3d';
     const w = state.room.W * MM, d = state.room.D * MM;
     if (kind === 'front') { camera.position.set(w / 2, 1.3, d + Math.max(w, 3) * 0.9); controls.target.set(w / 2, 1.2, 0); }
     else if (kind === 'top') { camera.position.set(w / 2, Math.max(w, d) * 1.6, d / 2 + 0.01); controls.target.set(w / 2, 0, d / 2); }
@@ -344,7 +356,15 @@ export function createScene(host) {
     controls.update();
   }
 
-  function resize() { const r = host.getBoundingClientRect(); if (!r.width) return; renderer.setSize(r.width, r.height); labels.setSize(r.width, r.height); camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); if (state && !renderer.xr.isPresenting) { framed = null; camTarget(state); } }
+  let lastSize = { w: 0, h: 0 };
+  function resize() {
+    const r = host.getBoundingClientRect(); if (!r.width) return;
+    const w = Math.round(r.width), h = Math.round(r.height);
+    if (Math.abs(w - lastSize.w) < 2 && Math.abs(h - lastSize.h) < 2) return;
+    lastSize = { w, h };
+    renderer.setSize(w, h, false); labels.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+    if (state && !renderer.xr.isPresenting) { framed = null; camTarget(state); }
+  }
   new ResizeObserver(resize).observe(host); resize();
 
   // ---------- selectie en slepen ----------
@@ -355,26 +375,59 @@ export function createScene(host) {
     const r = renderer.domElement.getBoundingClientRect(); ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera); return ray;
   }
+  function rayTarget(ray, it) {
+    if (!state || !it) return { remove: true };
+    const hits = [];
+    const runs = activeRuns(state).slice();
+    if (!runs.includes('I')) runs.push('I');
+    for (const r of runs) {
+      const R = runGeom(state, r);
+      const n = new T.Vector3(R.n[0], 0, R.n[1]);
+      if (n.lengthSq() < 0.2) continue;
+      const plane = new T.Plane().setFromNormalAndCoplanarPoint(n, new T.Vector3(R.o[0] * MM, 1, R.o[1] * MM));
+      const pt = new T.Vector3();
+      if (!ray.ray.intersectPlane(plane, pt)) continue;
+      if (pt.clone().sub(ray.ray.origin).dot(ray.ray.direction) <= 0) continue;
+      if (pt.y < -0.2 || pt.y > state.room.H * MM + 0.3) continue;
+      hits.push({ dist: pt.distanceTo(ray.ray.origin), x: pt.x / MM, z: pt.z / MM, y: pt.y / MM });
+    }
+    const floor = new T.Vector3();
+    if (ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), floor) && floor.clone().sub(ray.ray.origin).dot(ray.ray.direction) > 0) {
+      hits.push({ dist: floor.distanceTo(ray.ray.origin) + (viewKind === 'front' ? 8 : 0), x: floor.x / MM, z: floor.z / MM, y: null });
+    }
+    hits.sort((a, b) => a.dist - b.dist);
+    const best = hits[0];
+    if (!best) return { remove: true };
+    return interpretPoint(state, it, best.x, best.z, best.y);
+  }
+  function rayFromEvent(ev) {
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    return ray;
+  }
   renderer.domElement.addEventListener('pointerdown', ev => {
-    if (renderer.xr.isPresenting) return;
-    const hit = pick(ev).intersectObjects(pickables, false)[0];
+    if (renderer.xr.isPresenting || ev.button > 0) return;
+    const hit = rayFromEvent(ev).intersectObjects(pickables, false)[0];
     const u = hit?.object.userData.u || null;
     hooks.onSelect(u);
-    if (u) {
-      const it = state.items.find(i => i.u === u); const R = runGeom(state, it.r);
-      const plane = new T.Plane(new T.Vector3(0, 1, 0), -hit.point.y);
-      const along = p => (p.x / MM - R.o[0]) * R.dir[0] + (p.z / MM - R.o[1]) * R.dir[1];
-      drag = { u, plane, along, start: along(hit.point), p0: it.p, moved: false, id: ev.pointerId };
-      controls.enabled = false; renderer.domElement.setPointerCapture(ev.pointerId);
-    }
-  });
+    if (!u) return;
+    ev.stopPropagation();
+    ev.preventDefault();
+    drag = { u, moved: false, id: ev.pointerId };
+    controls.enabled = false;
+    renderer.domElement.setPointerCapture(ev.pointerId);
+  }, true);
   renderer.domElement.addEventListener('pointermove', ev => {
-    if (!drag) return; const pt = new T.Vector3(); if (!pick(ev).ray.intersectPlane(drag.plane, pt)) return;
-    const want = drag.p0 + drag.along(pt) - drag.start; if (Math.abs(want - drag.p0) > 5) drag.moved = true;
-    if (drag.moved) hooks.onDrag(drag.u, want);
+    if (!drag || ev.pointerId !== drag.id) return;
+    const it = state?.items.find(i => i.u === drag.u);
+    if (!it) return;
+    drag.moved = true;
+    hooks.onDrag(drag.u, rayTarget(rayFromEvent(ev), it));
   });
-  const endDrag = () => { if (drag) { controls.enabled = true; if (drag.moved) hooks.onDragEnd(drag.u); drag = null; } };
-  renderer.domElement.addEventListener('pointerup', endDrag); renderer.domElement.addEventListener('pointercancel', endDrag);
+  const endDrag = ev => { if (!drag || (ev && ev.pointerId !== drag.id)) return; controls.enabled = true; if (drag.moved) hooks.onDragEnd(drag.u); drag = null; };
+  renderer.domElement.addEventListener('pointerup', endDrag);
+  renderer.domElement.addEventListener('pointercancel', endDrag);
 
   const tickers = new Set();
   renderer.setAnimationLoop((t, frame) => {
@@ -387,6 +440,8 @@ export function createScene(host) {
   return {
     T, renderer, scene, camera, controls, world, room, kitchen, dimsGroup, shadowFloor, bg, hooks, tickers,
     rebuild, view, resize,
+    targetFromRay(raycaster, u) { const it = state?.items.find(i => i.u === u); return rayTarget(raycaster, it); },
+    pickAlongRay(raycaster) { return raycaster.intersectObjects(pickables, false)[0] || null; },
     setDims(v) { showDims = v; if (state) rebuild(state, selected, [...badSet]); },
     snapshot(w = 1600, h = 1000) {
       const old = [renderer.getSize(new T.Vector2()), camera.aspect];

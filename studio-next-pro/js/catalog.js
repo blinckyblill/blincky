@@ -78,7 +78,12 @@ export function dims(item, s) {
     return { w: item.w, h, d: F.depth || TALL_D, y: s.wallTop };
   }
   const h = F.h || 720;
-  return { w: item.w, h, d: F.square ? item.w : (F.depth || WALL_D), y: s.wallTop - h };
+  const wt = (s.plinth || 0) + 720 + (s.worktopT || 0);
+  const ceil = s.roomH || 2600;
+  const min = F.layout === 'shelf' ? wt + 20 : wt + 400;
+  const max = Math.max(min, ceil - h);
+  const y = Number.isFinite(item.lift) ? Math.max(min, Math.min(max, item.lift)) : s.wallTop - h;
+  return { w: item.w, h, d: F.square ? item.w : (F.depth || WALL_D), y };
 }
 
 // Fronten in mm, oorsprong linksonder van de kastvoorzijde.

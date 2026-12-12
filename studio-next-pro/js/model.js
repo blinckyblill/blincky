@@ -1,5 +1,5 @@
-import { FAMILIES, dims } from './catalog.js?v=7';
-import { ensureRoom, layoutWalls, setWallLen, setWallAngle, applyShape, addWall, blocksZones } from './room.js?v=7';
+import { FAMILIES, dims } from './catalog.js?v=8';
+import { ensureRoom, layoutWalls, setWallLen, setWallAngle, applyShape, addWall, blocksZones } from './room.js?v=8';
 
 export function defaultState() {
   return {
@@ -31,7 +31,15 @@ export function activeRuns(st) {
 }
 function openingBlocks(st, it) {
   const zones = zonesOf(FAMILIES[it.f].layer);
-  return (st.room.openings || []).filter(op => op.wall === it.r && blocksZones(op).some(z => zones.includes(z))).map(op => [op.p, op.p + op.w]);
+  const d = FAMILIES[it.f].layer === 'wall' ? dims(it, st.s) : null;
+  return (st.room.openings || []).filter(op => {
+    if (op.wall !== it.r || !blocksZones(op).some(z => zones.includes(z))) return false;
+    if (op.kind === 'window' && d) {
+      const y0 = op.sill || 0, y1 = y0 + (op.h || 1200);
+      if (d.y + d.h <= y0 + 1 || d.y >= y1 - 1) return false;
+    }
+    return true;
+  }).map(op => [op.p, op.p + op.w]);
 }
 // bezette verticale zones
 export const zonesOf = layer => layer === 'base' ? ['floor'] : layer === 'wall' ? ['upper'] : layer === 'ceiling' ? ['ceiling'] : ['floor', 'upper'];
@@ -89,8 +97,181 @@ export function issues(st) {
   }
   st.items.forEach(it => {
     if (openingBlocks(st, it).some(([a, b]) => it.p < b - 1 && it.p + it.w > a + 1)) out.push({ u: it.u, k: 'issue.open' });
+    if (FAMILIES[it.f].layer === 'wall' && FAMILIES[it.f].layout !== 'shelf') {
+      const y = dims(it, st.s).y;
+      if (y < st.s.plinth + 720 + st.s.worktopT + 450) out.push({ u: it.u, k: 'issue.low' });
+    }
   });
   return out;
+}
+
+const layerOf = it => FAMILIES[it.f].layer;
+export function matesOf(st, it, run = it.r) {
+  return st.items.filter(o => o !== it && o.u !== it.u && !o._hide && o.r === run && layerOf(o) === layerOf(it)).sort((a, b) => a.p - b.p);
+}
+function hitsOpening(st, it) {
+  return openingBlocks(st, it).some(([a, b]) => it.p < b - 1 && it.p + it.w > a + 1);
+}
+function pack(st, items, anchor, len) {
+  const width = items.reduce((s, o) => s + o.w, 0);
+  if (width > len + 1) return false;
+  let p = Math.max(0, Math.min(Math.round(anchor), len - width));
+  const prev = items.map(o => [o.r, o.p]);
+  for (const o of items) { o.p = Math.round(p); p += o.w; }
+  if (items.some(o => hitsOpening(st, o))) { items.forEach((o, i) => { o.r = prev[i][0]; o.p = prev[i][1]; }); return false; }
+  return true;
+}
+export function wallRange(st, it) {
+  const F = FAMILIES[it.f];
+  const h = F.h || 720;
+  const ceil = st.s.roomH || st.room.H || 2600;
+  const wt = st.s.plinth + 720 + st.s.worktopT;
+  const min = F.layout === 'shelf' ? wt + 20 : wt + 400;
+  const max = Math.max(min, ceil - h);
+  return { min, max, h, def: st.s.wallTop - h };
+}
+export function defaultLift(st, it) { return wallRange(st, it).def; }
+export function snapLift(st, it, y, sticky = false) {
+  const r = wallRange(st, it);
+  let v = Math.round(y / 10) * 10;
+  if (sticky) {
+    const snaps = [r.def];
+    for (const o of st.items) {
+      if (o === it || o.u === it.u || o.r !== it.r || layerOf(o) !== 'wall') continue;
+      const od = dims(o, st.s);
+      snaps.push(od.y, od.y + od.h - r.h);
+    }
+    for (const s of snaps) if (Math.abs(s - y) <= 30) { v = Math.round(s); break; }
+  }
+  return Math.max(r.min, Math.min(r.max, v));
+}
+export function setLift(st, it, y, sticky = false) {
+  if (layerOf(it) !== 'wall') return;
+  it.lift = snapLift(st, it, y, sticky);
+}
+function overlaps(items) {
+  const s = items.slice().sort((a, b) => a.p - b.p);
+  for (let i = 1; i < s.length; i++) if (s[i].p < s[i - 1].p + s[i - 1].w - 1) return true;
+  return false;
+}
+// Zet de kast op een wand: midden op een buur wisselt de plek, anders schuift de rij op.
+export function placeAlong(st, it, run, along, anchor) {
+  const len = runGeom(st, run).len;
+  const mates = matesOf(st, it, run);
+  const hit = mates.find(o => along >= o.p + o.w * 0.15 && along < o.p + o.w * 0.85);
+  if (hit) {
+    const ip = it.p, ir = it.r, hp = hit.p, hr = hit.r;
+    it.r = hr; it.p = hp; hit.r = ir; hit.p = ip;
+    const group = [it, hit, ...matesOf(st, it), ...matesOf(st, hit)];
+    const uniq = [...new Map(group.map(o => [o.u, o])).values()];
+    const bad = hitsOpening(st, it) || hitsOpening(st, hit) || uniq.some(o => overlaps(uniq.filter(x => x.r === o.r && layerOf(x) === layerOf(o))));
+    if (bad) {
+      it.r = run; hit.r = run; it.p = hp; hit.p = ip;
+      const order = [it, ...mates].sort((a, b) => a.p - b.p);
+      if (!pack(st, order, Math.min(ip, hp), len)) { it.r = ir; it.p = ip; hit.r = hr; hit.p = hp; return null; }
+    }
+    return { kind: 'swap', run: it.r, u: hit.u, at: it.p };
+  }
+  const order = mates.slice();
+  let idx = order.findIndex(o => along < o.p + o.w / 2);
+  if (idx < 0) idx = order.length;
+  order.splice(idx, 0, it);
+  const use = anchor != null ? anchor : (mates.length ? Math.min(...mates.map(o => o.p)) : Math.max(0, along - it.w / 2));
+  it.r = run;
+  if (!pack(st, order, use, len)) return null;
+  return { kind: 'insert', run, at: it.p };
+}
+export function beginDrag(st, it) {
+  const mates = matesOf(st, it);
+  return {
+    run: it.r,
+    anchor: Math.min(it.p, ...(mates.length ? mates.map(o => o.p) : [it.p])),
+    snapshot: JSON.parse(JSON.stringify(st)),
+  };
+}
+function restoreDrag(st, drag) {
+  const snap = drag.snapshot;
+  if (st.room.island && snap.room.island) st.room.island.on = snap.room.island.on;
+  const by = new Map(snap.items.map(o => [o.u, o]));
+  for (const o of st.items) {
+    const s = by.get(o.u); if (!s) continue;
+    o.p = s.p; o.r = s.r;
+    if (Number.isFinite(s.lift)) o.lift = s.lift; else delete o.lift;
+    delete o._hide;
+  }
+}
+export function previewPlace(st, it, drag, target) {
+  restoreDrag(st, drag);
+  if (!target || target.remove) { it._hide = true; return { kind: 'remove' }; }
+  if (target.run === 'I' && st.room.island) st.room.island.on = true;
+  if (drag.run !== target.run) {
+    const left = matesOf(st, it, drag.run);
+    if (left.length) pack(st, left, drag.anchor, runGeom(st, drag.run).len);
+  }
+  const res = placeAlong(st, it, target.run, target.along, drag.run === target.run ? drag.anchor : null);
+  if (!res) { restoreDrag(st, drag); return { kind: 'blocked' }; }
+  if (target.lift != null && layerOf(it) === 'wall') it.lift = snapLift(st, it, target.lift, true);
+  return res;
+}
+export function interpretPoint(st, it, x, z, yMm) {
+  let best = null;
+  const runs = activeRuns(st).slice();
+  if (!runs.includes('I')) runs.push('I');
+  for (const r of runs) {
+    const R = runGeom(st, r);
+    if (!R || !R.len) continue;
+    const along = (x - R.o[0]) * R.dir[0] + (z - R.o[1]) * R.dir[1];
+    const off = (x - R.o[0]) * R.n[0] + (z - R.o[1]) * R.n[1];
+    if (along < -280 || along > R.len + 280) continue;
+    const dist = Math.abs(off);
+    const limit = r === 'I' ? 700 : 520;
+    if (dist < limit && (!best || dist < best.dist)) best = { run: r, along, dist };
+  }
+  if (!best) return { remove: true };
+  const out = { run: best.run, along: best.along };
+  if (yMm != null && layerOf(it) === 'wall') out.lift = yMm;
+  return out;
+}
+export function shiftOrder(st, it, dir) {
+  const mates = [it, ...matesOf(st, it)].sort((a, b) => a.p - b.p);
+  const i = mates.indexOf(it), j = i + dir;
+  if (j < 0 || j >= mates.length) {
+    const p = resolvePos(st, it, it.p + dir * 10);
+    if (p != null) it.p = p;
+    return;
+  }
+  const order = mates.slice();
+  order.splice(i, 1); order.splice(j, 0, it);
+  pack(st, order, Math.min(...mates.map(o => o.p)), runGeom(st, it.r).len);
+}
+export function swapNeighbour(st, it, dir) {
+  const mates = [it, ...matesOf(st, it)].sort((a, b) => a.p - b.p);
+  const o = mates[mates.indexOf(it) + dir];
+  if (!o) return false;
+  const ip = it.p, op = o.p;
+  it.p = op; o.p = ip;
+  if (overlaps(mates) || hitsOpening(st, it) || hitsOpening(st, o)) {
+    const order = mates.slice().sort((a, b) => a.p - b.p);
+    if (!pack(st, order, Math.min(ip, op), runGeom(st, it.r).len)) { it.p = ip; o.p = op; return false; }
+  }
+  return true;
+}
+export function moveToRun(st, it, run) {
+  if (run !== 'I' && !activeRuns(st).includes(run)) return false;
+  if (run === 'I' && st.room.island) st.room.island.on = true;
+  const prev = [it.r, it.p];
+  const mates = matesOf(st, it, run);
+  const len = runGeom(st, run).len;
+  const end = mates.length ? mates[mates.length - 1].p + mates[mates.length - 1].w : 0;
+  const saved = st.items;
+  st.items = saved.filter(o => o !== it);
+  it.r = run;
+  let p = end + it.w <= len + 1 ? end : firstFree(st, it);
+  st.items = saved;
+  if (p == null) { it.r = prev[0]; it.p = prev[1]; return false; }
+  it.p = p;
+  if (hitsOpening(st, it)) { it.r = prev[0]; it.p = prev[1]; return false; }
+  return true;
 }
 
 export const add = (st, f, r, w, p, extra = {}) => { const it = { u: uid(), f, r, w: w || FAMILIES[f].def, p: 0, ...extra }; const q = p ?? firstFree(st, it); if (q == null) return null; it.p = q; st.items.push(it); return it; };
@@ -256,7 +437,10 @@ function importLegacy(raw) {
 
 // compacte deel-link
 export function encode(st) {
-  const json = JSON.stringify(st);
+  const copy = JSON.parse(JSON.stringify(st));
+  delete copy.drop;
+  copy.items.forEach(i => delete i._hide);
+  const json = JSON.stringify(copy);
   return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 export function decode(str) {

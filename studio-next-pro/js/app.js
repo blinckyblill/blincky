@@ -1,7 +1,7 @@
-import { FAMILIES, CATEGORIES, dims, frontsFor, hobSpec, FRONT_COLORS, FRONT_STYLES, HANDLES, WORKTOPS, WALL_COLORS, FLOORS } from './catalog.js?v=7';
-import { starter, STARTERS, activeRuns, runGeom, resolvePos, firstFree, issues, add, worktops, encode, decode, setWallLen, setWallAngle, applyShape, addWall, roomGeom } from './model.js?v=7';
-import { planSVG, elevationSVG, esc } from './plan.js?v=7';
-import { t, initLang, setLang, onLang, getLang, locale } from './i18n.js?v=7';
+import { FAMILIES, CATEGORIES, dims, frontsFor, hobSpec, FRONT_COLORS, FRONT_STYLES, HANDLES, WORKTOPS, WALL_COLORS, FLOORS } from './catalog.js?v=8';
+import { starter, STARTERS, activeRuns, runGeom, resolvePos, firstFree, issues, add, worktops, encode, decode, setWallLen, setWallAngle, applyShape, addWall, roomGeom, beginDrag, previewPlace, interpretPoint, shiftOrder, swapNeighbour, moveToRun, setLift, defaultLift } from './model.js?v=8';
+import { planSVG, elevationSVG, esc } from './plan.js?v=8';
+import { t, initLang, setLang, onLang, getLang, locale } from './i18n.js?v=8';
 
 initLang();
 
@@ -25,7 +25,13 @@ addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); (e.shiftKey ? $('#redo') : $('#undo')).click(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); $('#redo').click(); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); removeSel(); }
-  else if (sel && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); const it = cur(); const step = e.shiftKey ? 100 : 10; commit(() => { const p = resolvePos(st, it, it.p + (e.key === 'ArrowLeft' ? -step : step)); if (p != null) it.p = p; }); }
+  else if (sel && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault(); const it = cur(); const dir = e.key === 'ArrowLeft' ? -1 : 1; const step = e.shiftKey ? 100 : 10;
+    commit(() => { const p = resolvePos(st, it, it.p + dir * step); if (p != null && p !== it.p) it.p = p; else shiftOrder(st, it, dir); });
+  } else if (sel && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && FAMILIES[cur().f].layer === 'wall') {
+    e.preventDefault(); const it = cur(); const dir = e.key === 'ArrowUp' ? 1 : -1; const step = e.shiftKey ? 100 : 10;
+    commit(() => setLift(st, it, (Number.isFinite(it.lift) ? it.lift : defaultLift(st, it)) + dir * step));
+  }
 });
 const cur = () => st.items.find(i => i.u === sel);
 function removeSel() { if (!sel) return; commit(() => { st.items = st.items.filter(i => i.u !== sel); sel = null; }); }
@@ -122,11 +128,12 @@ function renderProps() {
     (hasInterior ? '<label>' + esc(t('prop.interior')) + '<select id="pi">' + F.options.map(k => '<option value="' + k + '"' + ((it.interior || F.options[0]) === k ? ' selected' : '') + '>' + esc(t('opt.' + k)) + '</option>').join('') + '</select></label>' : '') +
     (hobOpt ? '<label>' + esc(t('prop.hob')) + '<select id="pHob"><option value="none"' + (!hobOn ? ' selected' : '') + '>' + esc(t('prop.hobNone')) + '</option><option value="on"' + (hobOn ? ' selected' : '') + '>' + esc(t('prop.hobOn')) + '</option></select></label>' : '') +
     (hobOn ? '<label>' + esc(t('prop.hobKind')) + '<select id="pHobKind"><option value="induction"' + (it.hobKind !== 'gas' ? ' selected' : '') + '>' + esc(t('prop.hobInd')) + '</option><option value="gas"' + (it.hobKind === 'gas' ? ' selected' : '') + '>' + esc(t('prop.hobGas')) + '</option></select></label><label>' + esc(t('prop.hobW')) + '<select id="pHobW">' + hobChoices.map(n => '<option value="' + n + '"' + (n === (hobShown ? hobShown.w : 600) ? ' selected' : '') + '>' + (n / 10) + ' cm</option>').join('') + '</select></label>' : '') +
+    (F.layer === 'wall' ? '<label>' + esc(t('prop.lift')) + '<input id="pLift" type="number" step="10" value="' + Math.round(dims(it, st.s).y) + '"></label><div class="row"><button id="pLd" type="button" class="btn ghost" title="' + esc(t('prop.down')) + '">−10</button><button id="pLu" type="button" class="btn ghost" title="' + esc(t('prop.up')) + '">+10</button><button id="pLr" type="button" class="btn ghost">' + esc(t('prop.liftReset')) + '</button></div>' : '') +
+    '<div class="row"><button id="pML" type="button" class="btn ghost">' + esc(t('prop.toLeft')) + '</button><button id="pSL" type="button" class="btn ghost">' + esc(t('prop.swapL')) + '</button><button id="pSR" type="button" class="btn ghost">' + esc(t('prop.swapR')) + '</button><button id="pMR" type="button" class="btn ghost">' + esc(t('prop.toRight')) + '</button></div>' +
     '<div class="row"><button id="pl" class="btn ghost" title="' + esc(t('prop.left')) + '">◀</button><button id="pd" class="btn ghost">' + esc(t('prop.dup')) + '</button><button id="px" class="btn danger">' + esc(t('prop.del')) + '</button><button id="pR" class="btn ghost" title="' + esc(t('prop.right')) + '">▶</button></div>';
   const setWidth = raw => { const old = it.w; const min = F.free ? F.free[0] : Math.min(...F.widths); const max = F.free ? F.free[1] : Math.max(...F.widths); it.w = Math.max(min, Math.min(max, Math.round(+raw || old))); const p = resolvePos(st, it, it.p); if (p == null) { it.w = old; toast(t('toast.fit')); } else { it.p = p; if (it.hobW > it.w) it.hobW = [900, 800, 600].find(n => n <= it.w) || 600; } };
   $('#pw').onchange = e => commit(() => setWidth(e.target.value));
   if ($('#pf')) $('#pf').onchange = e => commit(() => setWidth(e.target.value));
-  $('#pr').onchange = e => commit(() => { const old = [it.r, it.p]; it.r = e.target.value; const p = firstFree(st, it); if (p == null) { [it.r, it.p] = old; toast(t('toast.wall')); } else it.p = p; });
   $('#pp').onchange = e => commit(() => { const p = resolvePos(st, it, +e.target.value); if (p != null) it.p = p; else toast(t('toast.pos')); });
   if ($('#ph')) $('#ph').onchange = e => commit(() => { it.hinge = e.target.value; });
   if ($('#pi')) $('#pi').onchange = e => commit(() => { it.interior = e.target.value; });
@@ -140,9 +147,18 @@ function renderProps() {
   });
   if ($('#pHobKind')) $('#pHobKind').onchange = e => commit(() => { it.hobKind = e.target.value === 'gas' ? 'gas' : 'induction'; });
   if ($('#pHobW')) $('#pHobW').onchange = e => commit(() => { const n = +e.target.value; if ([600, 800, 900].includes(n) && n <= it.w) it.hobW = n; });
+  if ($('#pLift')) $('#pLift').onchange = e => commit(() => setLift(st, it, +e.target.value));
+  if ($('#pLd')) $('#pLd').onclick = () => commit(() => setLift(st, it, (Number.isFinite(it.lift) ? it.lift : defaultLift(st, it)) - 10));
+  if ($('#pLu')) $('#pLu').onclick = () => commit(() => setLift(st, it, (Number.isFinite(it.lift) ? it.lift : defaultLift(st, it)) + 10));
+  if ($('#pLr')) $('#pLr').onclick = () => commit(() => { delete it.lift; });
+  $('#pML').onclick = () => commit(() => shiftOrder(st, it, -1));
+  $('#pMR').onclick = () => commit(() => shiftOrder(st, it, 1));
+  $('#pSL').onclick = () => commit(() => swapNeighbour(st, it, -1));
+  $('#pSR').onclick = () => commit(() => swapNeighbour(st, it, 1));
+  $('#pr').onchange = e => commit(() => { if (!moveToRun(st, it, e.target.value)) toast(t('toast.wall')); });
   $('#pl').onclick = () => commit(() => { const p = resolvePos(st, it, it.p - 10); if (p != null) it.p = p; });
   $('#pR').onclick = () => commit(() => { const p = resolvePos(st, it, it.p + 10); if (p != null) it.p = p; });
-  $('#pd').onclick = () => { let n; commit(() => { n = add(st, it.f, it.r, it.w, undefined, { hinge: it.hinge, interior: it.interior, hob: it.hob, hobKind: it.hobKind, hobW: it.hobW }); if (n) sel = n.u; }); if (!n) { undo.pop(); toast(t('toast.copy')); } };
+  $('#pd').onclick = () => { let n; commit(() => { n = add(st, it.f, it.r, it.w, undefined, { hinge: it.hinge, interior: it.interior, hob: it.hob, hobKind: it.hobKind, hobW: it.hobW, lift: it.lift }); if (n) sel = n.u; }); if (!n) { undo.pop(); toast(t('toast.copy')); } };
   $('#px').onclick = removeSel;
 }
 
@@ -229,8 +245,8 @@ $('#fFloor').onchange = e => commit(() => st.s.floor = e.target.value);
 // ---------- stuklijst ----------
 function partsList() {
   const groups = new Map();
-  for (const it of st.items) { if (!activeRuns(st).includes(it.r)) continue; const d = dims(it, st.s); const key = it.f + '|' + it.w + '|' + (it.hinge || ''); const F = FAMILIES[it.f];
-    if (!groups.has(key)) groups.set(key, { code: F.short + '-' + it.w / 10 + (it.hinge === 'R' ? 'R' : ''), name: t('fam.' + it.f), size: it.w + ' × ' + d.h + ' × ' + d.d, n: 0, runs: new Set() });
+  for (const it of st.items) { if (!activeRuns(st).includes(it.r)) continue; const d = dims(it, st.s); const F = FAMILIES[it.f]; const key = it.f + '|' + it.w + '|' + (it.hinge || '') + (F.layer === 'wall' ? '|' + d.y : '');
+    if (!groups.has(key)) groups.set(key, { code: F.short + '-' + it.w / 10 + (it.hinge === 'R' ? 'R' : ''), name: t('fam.' + it.f), size: it.w + ' × ' + d.h + ' × ' + d.d + (F.layer === 'wall' ? ' @ ' + Math.round(d.y) : ''), n: 0, runs: new Set() });
     const g = groups.get(key); g.n++; g.runs.add(it.r); }
   const rows = [...groups.values()].sort((a, b) => a.code.localeCompare(b.code));
   const hobs = new Map();
@@ -266,25 +282,76 @@ $('#issues').onclick = e => { const b = e.target.closest('[data-u]'); if (b) { s
 function renderPlan(bad) {
   $('#plan').innerHTML = planSVG(st, sel, bad);
 }
-// slepen in plattegrond
+// slepen: rangschikken, wisselen, van wand halen
+let gesture = null, pointer = { x: 0, y: 0 };
+addEventListener('pointermove', e => { pointer = { x: e.clientX, y: e.clientY }; }, true);
+function overTrash() {
+  const el = $('#trash'); if (!el || el.hidden) return false;
+  const r = el.getBoundingClientRect();
+  return pointer.x >= r.left && pointer.x <= r.right && pointer.y >= r.top && pointer.y <= r.bottom;
+}
+function paintDrag() {
+  const bad = renderIssues();
+  renderPlan(bad);
+  if (scene3d) scene3d.rebuild(st, sel, bad);
+  const el = $('#trash');
+  if (el) { el.hidden = !gesture; el.classList.toggle('on', st.drop?.kind === 'remove'); }
+}
+function startGesture(it) {
+  if (!it || gesture) return;
+  delete st.drop;
+  st.items.forEach(i => delete i._hide);
+  gesture = { it, snap: JSON.stringify(st), meta: beginDrag(st, it) };
+  paintDrag();
+}
+let lastDragKey = '';
+function liveGesture(target) {
+  if (!gesture) return;
+  st.drop = previewPlace(st, gesture.it, gesture.meta, target);
+  const key = st.items.map(i => i.u + i.r + i.p + (i.lift ?? '') + (i._hide ? 1 : 0)).join('|') + (st.drop?.kind || '');
+  if (key === lastDragKey) return;
+  lastDragKey = key;
+  paintDrag();
+}
+function endGesture() {
+  if (!gesture) return;
+  if (st.drop?.kind === 'remove') {
+    const u = gesture.it.u;
+    st.items = st.items.filter(i => i.u !== u);
+    if (sel === u) sel = null;
+  }
+  st.items.forEach(i => delete i._hide);
+  delete st.drop;
+  if (gesture.snap !== JSON.stringify(st)) { undo.push(gesture.snap); redo.length = 0; }
+  gesture = null; lastDragKey = '';
+  const el = $('#trash'); if (el) { el.hidden = true; el.classList.remove('on'); }
+  afterChange();
+}
 (() => {
-  const host = $('#plan'); let drag = null;
-  const toMM = ev => { const svg = host.querySelector('svg'); const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const p = pt.matrixTransform(svg.getScreenCTM().inverse()); return [p.x, p.y]; };
+  const host = $('#plan'); let wallDrag = null;
+  const toMM = ev => { const svg = host.querySelector('svg'); if (!svg) return [0, 0]; const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const p = pt.matrixTransform(svg.getScreenCTM().inverse()); return [p.x, p.y]; };
   host.addEventListener('pointerdown', ev => {
+    if (ev.button > 0) return;
     const g = ev.target.closest('[data-u]');
     const wall = !g && ev.target.closest('[data-wall]');
-    sel = g ? g.dataset.u : null;
-    if (g) { const it = cur(); const R = runGeom(st, it.r); const p = toMM(ev); drag = { it, R, s: p[0] * R.dir[0] + p[1] * R.dir[1], p0: it.p, moved: false, snap: JSON.stringify(st) }; host.setPointerCapture(ev.pointerId); }
-    else if (wall) { const id = wall.dataset.wall; const R = runGeom(st, id); const p = toMM(ev); drag = { wall: id, R, s: p[0] * R.dir[0] + p[1] * R.dir[1], len0: R.len, moved: false, snap: JSON.stringify(st) }; host.setPointerCapture(ev.pointerId); }
+    if (g) {
+      sel = g.dataset.u;
+      host.setPointerCapture(ev.pointerId);
+      startGesture(cur());
+      return;
+    }
+    sel = null;
+    if (wall) { const id = wall.dataset.wall; const R = runGeom(st, id); const p = toMM(ev); wallDrag = { wall: id, R, s: p[0] * R.dir[0] + p[1] * R.dir[1], len0: R.len, moved: false, snap: JSON.stringify(st) }; host.setPointerCapture(ev.pointerId); }
     render(true);
   });
   host.addEventListener('pointermove', ev => {
-    if (!drag) return; const p = toMM(ev);
-    if (drag.wall) { const along = p[0] * drag.R.dir[0] + p[1] * drag.R.dir[1]; setWallLen(st, drag.wall, drag.len0 + along - drag.s); drag.moved = true; renderPlan(renderIssues()); return; }
-    const want = drag.p0 + (p[0] * drag.R.dir[0] + p[1] * drag.R.dir[1]) - drag.s;
-    const q = resolvePos(st, drag.it, want); if (q != null && q !== drag.it.p) { drag.moved = true; drag.it.p = q; renderPlan(renderIssues()); }
+    pointer = { x: ev.clientX, y: ev.clientY };
+    if (wallDrag) { const p = toMM(ev); const along = p[0] * wallDrag.R.dir[0] + p[1] * wallDrag.R.dir[1]; setWallLen(st, wallDrag.wall, wallDrag.len0 + along - wallDrag.s); wallDrag.moved = true; renderPlan(renderIssues()); return; }
+    if (!gesture) return;
+    const p = toMM(ev);
+    liveGesture(overTrash() ? { remove: true } : interpretPoint(st, gesture.it, p[0], p[1], null));
   });
-  const end = () => { if (drag?.moved) { undo.push(drag.snap); redo.length = 0; afterChange(); } drag = null; };
+  const end = () => { if (wallDrag?.moved) { undo.push(wallDrag.snap); redo.length = 0; afterChange(); } wallDrag = null; endGesture(); };
   host.addEventListener('pointerup', end); host.addEventListener('pointercancel', end);
 })();
 
@@ -373,17 +440,16 @@ function load() {
 load();
 (async () => {
   try {
-    const { createScene } = await import('./scene.js?v=7');
+    const { createScene } = await import('./scene.js?v=8');
     scene3d = createScene($('#stage'));
   } catch (e) { console.warn('3D niet beschikbaar', e); scene3d = null; }
   if (!scene3d) { $('#no3d').hidden = false; setView('plan'); render(false); return; }
-  scene3d.hooks.onSelect = u => { sel = u; render(true); };
-  let dragSnap = null;
-  scene3d.hooks.onDrag = (u, want) => { const it = st.items.find(i => i.u === u); if (!dragSnap) dragSnap = JSON.stringify(st); const q = resolvePos(st, it, want); if (q != null && q !== it.p) { it.p = q; scene3d.rebuild(st, sel, renderIssues()); renderPlan([]); } };
-  scene3d.hooks.onDragEnd = () => { if (dragSnap) { undo.push(dragSnap); redo.length = 0; dragSnap = null; afterChange(); } };
+  scene3d.hooks.onSelect = u => { sel = u; if (!gesture) render(true); };
+  scene3d.hooks.onDrag = (u, target) => { const it = st.items.find(i => i.u === u); if (!it) return; if (!gesture) startGesture(it); liveGesture(overTrash() ? { remove: true } : target); };
+  scene3d.hooks.onDragEnd = () => endGesture();
   render(true);
   try {
-    const { setupXR, xrSupport, scanRoom } = await import('./xr.js?v=7');
+    const { setupXR, xrSupport, scanRoom } = await import('./xr.js?v=8');
     xr = setupXR(scene3d, () => st, toast);
     const sup = await xrSupport();
     const b = $('#xrBtn'); b.hidden = false;
