@@ -1,4 +1,5 @@
-import { FAMILIES, dims } from './catalog.js?v=3';
+import { FAMILIES, dims } from './catalog.js?v=5';
+import { ensureRoom, layoutWalls, setWallLen, setWallAngle, applyShape, addWall, blocksZones } from './room.js?v=5';
 
 export function defaultState() {
   return {
@@ -12,16 +13,25 @@ let uidN = 1;
 export const uid = () => 'k' + (Date.now() % 100000).toString(36) + (uidN++).toString(36);
 
 export function runGeom(st, r) {
-  const { W, D, island } = st.room;
-  if (r === 'A') return { o: [0, 0], dir: [1, 0], n: [0, 1], len: W };
-  if (r === 'B') return { o: [0, 0], dir: [0, 1], n: [1, 0], len: D };
-  if (r === 'C') return { o: [W, 0], dir: [0, 1], n: [-1, 0], len: D };
-  return { o: [island.x, island.z], dir: [1, 0], n: [0, -1], len: island.len };
+  const geom = ensureRoom(st);
+  if (r === 'I') {
+    const island = st.room.island;
+    return { o: [island.x, island.z], dir: [1, 0], n: [0, -1], len: island.len };
+  }
+  const w = geom.find(g => g.id === r);
+  if (!w) return { o: [0, 0], dir: [1, 0], n: [0, 1], len: st.room.W || 1000 };
+  return { o: w.o, dir: w.dir, n: w.n, len: w.len };
 }
+export function roomGeom(st) { return ensureRoom(st); }
 export function activeRuns(st) {
-  const r = ['A', 'B', 'C'].filter(k => st.room.walls[k]);
+  const geom = ensureRoom(st);
+  const r = geom.filter(w => w.cabs).map(w => w.id);
   if (st.room.island.on) r.push('I');
   return r;
+}
+function openingBlocks(st, it) {
+  const zones = zonesOf(FAMILIES[it.f].layer);
+  return (st.room.openings || []).filter(op => op.wall === it.r && blocksZones(op).some(z => zones.includes(z))).map(op => [op.p, op.p + op.w]);
 }
 // bezette verticale zones
 export const zonesOf = layer => layer === 'base' ? ['floor'] : layer === 'wall' ? ['upper'] : ['floor', 'upper'];
@@ -39,7 +49,7 @@ const ov = (a, b) => a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[
 // Vind een vrije positie zo dicht mogelijk bij 'want'
 export function resolvePos(st, it, want) {
   const len = runGeom(st, it.r).len;
-  const others = st.items.filter(o => o !== it && o.u !== it.u && o.r === it.r && shareZone(o, it)).map(o => [o.p, o.p + o.w]).sort((a, b) => a[0] - b[0]);
+  const others = st.items.filter(o => o !== it && o.u !== it.u && o.r === it.r && shareZone(o, it)).map(o => [o.p, o.p + o.w]).concat(openingBlocks(st, it)).sort((a, b) => a[0] - b[0]);
   // kandidaten: want, en randen van buren / wand
   let p = Math.round(want / 10) * 10;
   const snaps = [0, len - it.w]; others.forEach(([a, b]) => { snaps.push(b, a - it.w); });
@@ -51,10 +61,17 @@ export function resolvePos(st, it, want) {
 }
 export function firstFree(st, it) {
   const len = runGeom(st, it.r).len;
-  const others = st.items.filter(o => o.r === it.r && shareZone(o, it)).map(o => [o.p, o.p + o.w]).sort((a, b) => a[0] - b[0]);
+  const others = st.items.filter(o => o.r === it.r && shareZone(o, it)).map(o => [o.p, o.p + o.w]).concat(openingBlocks(st, it)).sort((a, b) => a[0] - b[0]);
   let start = 0;
-  // in hoek: niet in de diepte van de achterwand starten
-  if ((it.r === 'B' || it.r === 'C') && st.room.walls.A) start = st.items.some(o => o.r === 'A' && shareZone(o, it) && (it.r === 'B' ? o.p < 650 : o.p + o.w > st.room.W - 650)) ? (FAMILIES[it.f].layer === 'wall' ? 350 : 600) : 0;
+  // in hoek: vrijhouden wat de kasten op de achterwand de kamer in steken
+  if ((it.r === 'B' || it.r === 'C') && st.room.walls.A) {
+    for (const o of st.items) {
+      if (o.r !== 'A' || !shareZone(o, it)) continue;
+      const d = dims(o, st.s).d;
+      const hit = it.r === 'B' ? o.p < d + 30 : o.p + o.w > st.room.W - d - 30;
+      if (hit) start = Math.max(start, d);
+    }
+  }
   let q = start;
   for (const [a, b] of others) { if (q + it.w <= a) return q; q = Math.max(q, b); }
   return q + it.w <= len ? q : null;
@@ -70,6 +87,9 @@ export function issues(st) {
     const a = st.items[i], b = st.items[j];
     if (shareZone(a, b) && ov(footprint(st, a), footprint(st, b))) out.push({ u: b.u, k: a.r !== b.r ? 'issue.corner' : 'issue.overlap' });
   }
+  st.items.forEach(it => {
+    if (openingBlocks(st, it).some(([a, b]) => it.p < b - 1 && it.p + it.w > a + 1)) out.push({ u: it.u, k: 'issue.open' });
+  });
   return out;
 }
 
@@ -116,7 +136,7 @@ export function starter(key) { const st = defaultState(); STARTERS[key].build(st
 export function worktops(st) {
   const res = [];
   for (const r of activeRuns(st)) {
-    const its = st.items.filter(i => i.r === r && FAMILIES[i.f].layer === 'base').sort((a, b) => a.p - b.p);
+    const its = st.items.filter(i => i.r === r && FAMILIES[i.f].layer === 'base' && !FAMILIES[i.f].noTop).sort((a, b) => a.p - b.p);
     let seg = null;
     for (const it of its) { if (seg && it.p <= seg.b + 1) seg.b = Math.max(seg.b, it.p + it.w); else { seg = { r, a: it.p, b: it.p + it.w }; res.push(seg); } }
   }
@@ -139,5 +159,7 @@ export function decode(str) {
   const st = JSON.parse(decodeURIComponent(escape(atob(b))));
   if (!st || st.v !== 1 || !Array.isArray(st.items)) throw new Error('ongeldig');
   st.items = st.items.filter(i => FAMILIES[i.f]);
+  ensureRoom(st);
   return st;
 }
+export { setWallLen, setWallAngle, applyShape, addWall, layoutWalls };

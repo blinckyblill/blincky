@@ -1,7 +1,8 @@
 // WebXR voor Meta Quest 3: immersive-ar (passthrough) met immersive-vr als terugval.
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { t } from './i18n.js?v=3';
+import { t } from './i18n.js?v=5';
+import { planesToRoom } from './room.js?v=5';
 
 export async function xrSupport() {
   if (!navigator.xr || !window.isSecureContext) return { ar: false, vr: false };
@@ -139,4 +140,50 @@ export function setupXR(S, getState, toast) {
     const off = pivot.position.clone().sub(head); off.applyAxisAngle(new T.Vector3(0, 1, 0), a); pivot.position.copy(head.add(off)); pivot.rotation.y += a;
   }
   return { start, end: () => session?.end(), get active() { return !!session; } };
+}
+
+function planePoint(matrix, x, y) {
+  const X = x * matrix[0] + y * matrix[4] + matrix[12];
+  const Y = x * matrix[1] + y * matrix[5] + matrix[13];
+  const Z = x * matrix[2] + y * matrix[6] + matrix[14];
+  return { x: X, y: Y, z: Z };
+}
+
+export async function scanRoom(S) {
+  if (!navigator.xr || !S?.renderer) return { error: 'no-xr' };
+  let session;
+  try {
+    session = await navigator.xr.requestSession('immersive-ar', {
+      requiredFeatures: ['local-floor'],
+      optionalFeatures: ['plane-detection', 'mesh-detection', 'hit-test'],
+    });
+  } catch { return { error: 'no-session' }; }
+  const { renderer, scene, T, tickers } = S;
+  const hintCanvas = document.createElement('canvas'); hintCanvas.width = 1024; hintCanvas.height = 128;
+  const g = hintCanvas.getContext('2d'); g.fillStyle = '#1f1d1a'; g.fillRect(0, 0, 1024, 128); g.fillStyle = '#fff'; g.font = '48px sans-serif'; g.fillText(t('scan.hint'), 24, 78);
+  const hint = new T.Mesh(new T.PlaneGeometry(0.8, 0.1), new T.MeshBasicMaterial({ map: new T.CanvasTexture(hintCanvas), transparent: true }));
+  hint.position.set(0, 0, -1); scene.add(hint);
+  let latest = [];
+  let saw = false;
+  const ref = await session.requestReferenceSpace('local-floor');
+  const ticker = (_time, frame) => {
+    const cam = renderer.xr.getCamera(); hint.position.set(0, 0.2, -1.2); hint.quaternion.copy(cam.quaternion);
+    if (!frame || !frame.detectedPlanes) return;
+    const batch = [];
+    for (const plane of frame.detectedPlanes) {
+      const pose = frame.getPose(plane.planeSpace, ref);
+      if (!pose || !plane.polygon) continue;
+      const m = pose.transform.matrix;
+      batch.push({ semanticLabel: plane.semanticLabel || '', orientation: plane.orientation || '', polygon: [...plane.polygon].map(p => planePoint(m, p.x, p.y)) });
+    }
+    if (batch.length) { saw = true; latest = batch; }
+  };
+  tickers.add(ticker);
+  try { await renderer.xr.setSession(session); } catch { tickers.delete(ticker); scene.remove(hint); try { await session.end(); } catch { /* already ended */ } return { error: 'no-session' }; }
+  await new Promise(r => setTimeout(r, 4500));
+  tickers.delete(ticker); scene.remove(hint);
+  try { await session.end(); } catch { /* ended */ }
+  if (!saw) return { error: 'no-planes' };
+  const room = planesToRoom(latest);
+  return room.error ? { error: room.error } : { room };
 }

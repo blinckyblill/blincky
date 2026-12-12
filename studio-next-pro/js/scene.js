@@ -2,8 +2,8 @@ import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { FAMILIES, dims, frontsFor, FRONT_COLORS, WORKTOPS, WALL_COLORS, FRONT_T } from './catalog.js?v=3';
-import { runGeom, activeRuns, worktops } from './model.js?v=3';
+import { FAMILIES, dims, frontsFor, FRONT_COLORS, WORKTOPS, WALL_COLORS, FRONT_T } from './catalog.js?v=5';
+import { runGeom, activeRuns, worktops, roomGeom } from './model.js?v=5';
 
 const MM = 0.001;
 // ---------- procedurele texturen ----------
@@ -82,6 +82,7 @@ export function createScene(host) {
     blackHandle: new T.MeshStandardMaterial({ color: '#1a1a1a', metalness: 0.6, roughness: 0.45 }),
     brass: new T.MeshStandardMaterial({ color: '#c8a35a', metalness: 1, roughness: 0.3 }),
     glass: new T.MeshPhysicalMaterial({ color: '#0d0e10', metalness: 0.2, roughness: 0.08, clearcoat: 1 }),
+    vitrine: new T.MeshPhysicalMaterial({ color: '#e7eef0', metalness: 0, roughness: 0.05, transparent: true, opacity: 0.28, depthWrite: false }),
     sel: new T.MeshBasicMaterial({ color: '#c98b2b', transparent: true, opacity: 0.18, depthWrite: false }),
     bad: new T.MeshBasicMaterial({ color: '#d0402b', transparent: true, opacity: 0.3, depthWrite: false }),
   };
@@ -116,11 +117,35 @@ export function createScene(host) {
     box(w - 2 * t, t, dp, cm, w / 2, t / 2, dp / 2, inner); box(w - 2 * t, t, dp, cm, w / 2, h - t / 2, dp / 2, inner);
     box(w - 2 * t, h - 2 * t, 0.008, M.inner, w / 2, h / 2, 0.004, inner, false);
     if (isOpen) { for (let k = 1; k < (h > 0.5 ? 3 : 2); k++) box(w - 2 * t, t, dp - 0.02, fm, w / 2, h * k / (h > 0.5 ? 3 : 2), dp / 2, inner); }
-    if (F.layer !== 'wall') box(w - 0.004, s.plinth * MM, 0.016, M.plinth, w / 2, -s.plinth * MM / 2, dp - 0.05, inner, false);
+    if (F.layer !== 'wall' && dp > 0.08) box(w - 0.004, s.plinth * MM, 0.016, M.plinth, w / 2, -s.plinth * MM / 2, dp - 0.05, inner, false);
     const zf = dp + FRONT_T * MM / 2;
     for (const f of frontsFor(it, s)) {
       if (f.kind === 'open' || f.kind === 'shelf') continue;
       const X = f.x * MM, Y = f.y * MM, W = f.w * MM, H = f.h * MM;
+      if (f.kind === 'glass') {
+        box(W, 0.02, FRONT_T * MM, fm, X + W / 2, Y + 0.01, zf, inner, false);
+        box(W, 0.02, FRONT_T * MM, fm, X + W / 2, Y + H - 0.01, zf, inner, false);
+        box(0.02, H, FRONT_T * MM, fm, X + 0.01, Y + H / 2, zf, inner, false);
+        box(0.02, H, FRONT_T * MM, fm, X + W - 0.01, Y + H / 2, zf, inner, false);
+        box(Math.max(0.02, W - 0.04), Math.max(0.02, H - 0.04), 0.004, M.vitrine, X + W / 2, Y + H / 2, dp + 0.012, inner, false);
+        handleMesh(f, s, inner, dp + FRONT_T * MM);
+        continue;
+      }
+      if (f.kind === 'wine') {
+        for (let k = 1; k <= 4; k++) box(w - 0.04, 0.012, 0.08, fm, w / 2, h * k / 5, dp - 0.04, inner, false);
+        continue;
+      }
+      if (f.kind === 'waste' || f.kind === 'washer') {
+        box(W, H, FRONT_T * MM, fm, X + W / 2, Y + H / 2, zf, inner);
+        handleMesh(f, s, inner, dp + FRONT_T * MM);
+        if (f.kind === 'washer') {
+          const ring = new T.Mesh(new T.TorusGeometry(Math.min(W, H) * 0.28, 0.008, 10, 28), M.steel);
+          ring.position.set(X + W / 2, Y + H * 0.48, dp + 0.03); inner.add(ring);
+        } else {
+          [-0.22, 0.22].forEach(dx => { const bin = new T.Mesh(new T.CylinderGeometry(0.09, 0.1, 0.28, 16), M.steel); bin.position.set(w / 2 + dx * Math.min(1, w / 0.6), 0.2, dp * 0.45); inner.add(bin); });
+        }
+        continue;
+      }
       if (f.kind === 'oven' || f.kind === 'micro') {
         box(W, H, FRONT_T * MM, M.black, X + W / 2, Y + H / 2, zf, inner);
         box(W - 0.06, H * 0.55, 0.004, M.glass, X + W / 2, Y + H * 0.42, dp + FRONT_T * MM + 0.002, inner, false);
@@ -140,6 +165,14 @@ export function createScene(host) {
       handleMesh(f, s, inner, dp + FRONT_T * MM);
     }
     if (F.fixtures?.includes('hood')) { box(w - 0.02, 0.05, 0.3, M.steel, w / 2, -0.025, dp - 0.15, inner); }
+    if (F.layout === 'corner-base' && it.interior !== 'shelf') {
+      [0.22, 0.48].forEach(yy => { const disc = new T.Mesh(new T.CylinderGeometry(Math.min(w, dp) * 0.28, Math.min(w, dp) * 0.28, 0.012, 28), M.steel); disc.position.set(w * 0.34, yy, dp * 0.48); inner.add(disc); });
+    }
+    if (F.layout === 'corner-base' && it.interior === 'shelf') box(w * 0.55, 0.016, dp * 0.7, M.inner, w * 0.32, h * 0.45, dp * 0.4, inner, false);
+    if (F.fixtures?.includes('chimney')) {
+      box(w * 0.92, 0.06, Math.min(dp, 0.5), M.steel, w / 2, h * 0.22, dp * 0.55, inner);
+      box(w * 0.28, h * 0.72, 0.22, M.steel, w / 2, h * 0.62, dp * 0.35, inner);
+    }
     g.userData.top = y0 + h;
     return g;
   }
@@ -179,19 +212,45 @@ export function createScene(host) {
   function rebuild(st, sel, bad) {
     state = st; selected = sel; badSet = new Set(bad || []);
     clear(kitchen); clear(room); clear(dimsGroup); pickables = [];
-    const s = st.s; const { W, D, H } = st.room; const w = W * MM, dd = D * MM, hh = H * MM;
-    // vloer
+    const s = st.s; const { H } = st.room; const hh = H * MM;
+    const geom = roomGeom(st);
     const fk = s.floor === 'eiken' ? 'planks' : s.floor === 'tegel' ? 'tiles' : 'concrete';
-    const ft = getTex(fk).clone(); ft.needsUpdate = true; ft.repeat.set(w / (fk === 'planks' ? 2.4 : fk === 'tiles' ? 1.2 : 2), dd / (fk === 'planks' ? 2.4 : fk === 'tiles' ? 1.2 : 2));
-    const floor = new T.Mesh(new T.PlaneGeometry(w, dd), new T.MeshStandardMaterial({ map: ft, roughness: fk === 'tiles' ? 0.5 : 0.75 }));
-    floor.rotation.x = -Math.PI / 2; floor.position.set(w / 2, 0, dd / 2); floor.receiveShadow = true; floor.userData.floor = true; room.add(floor);
-    const wm = new T.MeshStandardMaterial({ color: WALL_COLORS[s.wall], roughness: 0.95 });
-    const wall = (ww, x, z, ry) => { const m = new T.Mesh(new T.PlaneGeometry(ww, hh), wm); m.position.set(x, hh / 2, z); m.rotation.y = ry; m.receiveShadow = true; room.add(m); };
-    wall(w, w / 2, 0, 0); // achterwand altijd zichtbaar als referentie
-    if (st.room.walls.B || true) wall(dd, 0, dd / 2, Math.PI / 2);
-    wall(dd, w, dd / 2, -Math.PI / 2);
-    // plafondrand/plint wanden
-    shadowFloor.scale.set(w + 2, dd + 2, 1); shadowFloor.position.set(w / 2, 0.001, dd / 2);
+    const ft = getTex(fk).clone(); ft.needsUpdate = true;
+    const shape = new T.Shape();
+    if (geom.length) {
+      shape.moveTo(geom[0].a[0] * MM, geom[0].a[1] * MM);
+      geom.forEach(w => shape.lineTo(w.b[0] * MM, w.b[1] * MM));
+      shape.closePath();
+    }
+    const floor = new T.Mesh(new T.ShapeGeometry(shape), new T.MeshStandardMaterial({ map: ft, roughness: fk === 'tiles' ? 0.5 : 0.75, side: T.DoubleSide }));
+    floor.rotation.x = Math.PI / 2; floor.receiveShadow = true; floor.userData.floor = true; room.add(floor);
+    const wm = new T.MeshStandardMaterial({ color: WALL_COLORS[s.wall], roughness: 0.95, side: T.DoubleSide });
+    let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+    for (const w of geom) {
+      for (const p of [w.a, w.b]) { minX = Math.min(minX, p[0]); minZ = Math.min(minZ, p[1]); maxX = Math.max(maxX, p[0]); maxZ = Math.max(maxZ, p[1]); }
+      const len = Math.max(0.05, w.len * MM);
+      const m = new T.Mesh(new T.PlaneGeometry(len, hh), wm);
+      const mid = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2];
+      m.position.set(mid[0] * MM, hh / 2, mid[1] * MM);
+      m.rotation.y = Math.atan2(w.n[0], w.n[1]);
+      m.receiveShadow = true; room.add(m);
+    }
+    for (const op of st.room.openings || []) {
+      const R = runGeom(st, op.wall);
+      const y0 = (op.kind === 'window' ? (op.sill || 0) : op.kind === 'radiator' ? 80 : 0) * MM;
+      const h = (op.h || (op.kind === 'window' ? 1200 : op.kind === 'radiator' ? 500 : 2100)) * MM;
+      const col = op.kind === 'window' ? 0xc5dbe6 : op.kind === 'door' ? 0xc9843a : op.kind === 'radiator' ? 0xe7e4de : 0x6e6a64;
+      const mat = new T.MeshStandardMaterial({ color: col, roughness: 0.6 });
+      const boxm = new T.Mesh(new T.BoxGeometry(op.w * MM, h, Math.max(0.04, (op.d || 150) * MM)), mat);
+      const mid = op.p + op.w / 2;
+      boxm.position.set((R.o[0] + R.dir[0] * mid) * MM, y0 + h / 2, (R.o[1] + R.dir[1] * mid) * MM);
+      boxm.rotation.y = Math.atan2(R.n[0], R.n[1]);
+      boxm.position.x += R.n[0] * 0.04; boxm.position.z += R.n[1] * 0.04;
+      room.add(boxm);
+    }
+    const bw = (isFinite(minX) ? maxX - minX : st.room.W) * MM, bd = (isFinite(minZ) ? maxZ - minZ : st.room.D) * MM;
+    shadowFloor.scale.set(bw + 2, bd + 2, 1);
+    shadowFloor.position.set(((isFinite(minX) ? minX : 0) * MM + bw / 2), 0.001, ((isFinite(minZ) ? minZ : 0) * MM + bd / 2));
 
     for (const it of st.items) {
       if (!activeRuns(st).includes(it.r)) continue;

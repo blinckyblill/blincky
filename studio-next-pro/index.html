@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#1f1d1a">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./app.css?v=3">
+<link rel="stylesheet" href="./app.css?v=5">
 <style>
 .langs{display:inline-flex;flex:none;border:1px solid #ffffff55;border-radius:999px;overflow:hidden;background:#1f1d1a}
 .langs button{color:#fff;background:#1f1d1a;border:0;font:700 11px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;padding:7px 8px;cursor:pointer;min-width:2rem}
@@ -66,6 +66,10 @@
     <div class="pane" data-pane="1" hidden>
       <h2 data-i18n="room.start">Begin met een indeling</h2>
       <div id="starters" class="starters"></div>
+      <h2 data-i18n="room.shape">Kamer vorm</h2>
+      <div id="shapes" class="chips"></div>
+      <button id="scanBtn" type="button" class="btn primary wide" hidden data-i18n="scan.btn">Scan de kamer met Quest</button>
+      <p id="scanMsg" class="muted" hidden></p>
       <h2 data-i18n="room.size">Afmetingen ruimte</h2>
       <form id="roomForm" onsubmit="return false">
         <div class="grid3">
@@ -84,6 +88,12 @@
           <label><span data-i18n="room.fromBack">Vanaf achterwand</span><input id="isZ" type="number" step="10"><em>mm</em></label>
           <label><span data-i18n="room.fromLeft">Vanaf links</span><input id="isX" type="number" step="10"><em>mm</em></label>
         </div>
+        <h2 data-i18n="room.walls">Wanden</h2>
+        <div id="wallList" class="walllist"></div>
+        <button id="addWall" type="button" class="btn ghost wide" data-i18n="room.addWall">Wand toevoegen</button>
+        <h2 data-i18n="room.openings">Openingen</h2>
+        <div id="openAdd" class="chips"></div>
+        <div id="openList" class="walllist"></div>
         <h2 data-i18n="room.heights">Hoogtes</h2>
         <div class="grid3">
           <label><span data-i18n="room.plinth">Plint</span><input id="sPl" type="number" step="5"><em>mm</em></label>
@@ -135,6 +145,6 @@
   <button class="btn primary" data-i18n="xr.ok">Begrepen</button></form></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="print"></div>
-<script type="module" src="./js/app.js?v=3"></script>
+<script type="module" src="./js/app.js?v=5"></script>
 </body>
 </html>

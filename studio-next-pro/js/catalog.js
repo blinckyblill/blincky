@@ -24,17 +24,43 @@ export const FAMILIES = {
   'base-dw':     { cat: 'apparaat', layer: 'base', short: 'VW', widths: [450, 600], def: 600, layout: 'dw' },
   'base-blind':  { cat: 'overig', layer: 'base', short: 'BH', widths: [1000, 1100, 1200], def: 1100, layout: 'blind' },
   'base-open':   { cat: 'overig', layer: 'base', short: 'OK', widths: [200, 300, 400], def: 300, layout: 'open' },
-  'filler':      { cat: 'overig', layer: 'base', short: 'PS', widths: [30, 50, 70, 100, 150], def: 50, layout: 'filler' },
+  'filler':      { cat: 'overig', layer: 'base', short: 'PS', widths: [20, 30, 50, 70, 100, 150], def: 20, layout: 'filler', free: [10, 300] },
   'wall-door':   { cat: 'boven', layer: 'wall', short: 'BD', widths: [300, 400, 450, 500, 600, 800, 900, 1000], def: 600, layout: 'wdoor', h: 720 },
   'wall-flap':   { cat: 'boven', layer: 'wall', short: 'BK', widths: [600, 800, 900, 1000, 1200], def: 900, layout: 'flap', h: 360 },
   'wall-hood':   { cat: 'apparaat', layer: 'wall', short: 'AK', widths: [600, 900], def: 600, layout: 'hood', h: 360, fixtures: ['hood'] },
   'wall-open':   { cat: 'boven', layer: 'wall', short: 'BO', widths: [300, 400, 600, 800], def: 600, layout: 'open', h: 720 },
   'wall-shelf':  { cat: 'boven', layer: 'wall', short: 'WP', widths: [600, 800, 1000, 1200], def: 800, layout: 'shelf', h: 40, depth: 250 },
-  'wall-filler': { cat: 'overig', layer: 'wall', short: 'PB', widths: [30, 50, 70, 100], def: 50, layout: 'filler', h: 720 },
+  'wall-filler': { cat: 'overig', layer: 'wall', short: 'PB', widths: [20, 30, 50, 70, 100], def: 20, layout: 'filler', h: 720, free: [10, 300] },
   'tall-fridge': { cat: 'apparaat', layer: 'tall', short: 'HK', widths: [600], def: 600, layout: 'fridge' },
   'tall-oven':   { cat: 'apparaat', layer: 'tall', short: 'HO', widths: [600], def: 600, layout: 'tall-oven' },
   'tall-pantry': { cat: 'hoog', layer: 'tall', short: 'HV', widths: [300, 400, 450, 500, 600], def: 600, layout: 'tall-doors' },
   'tall-broom':  { cat: 'hoog', layer: 'tall', short: 'HL', widths: [450, 600], def: 600, layout: 'tall-doors' },
+  // Hoek: stelmaat langs de wand × 650 mm retour. 1150 = deur 50 cm, 1250 = deur 60 cm.
+  'tall-filler': { cat: 'overig', layer: 'tall', short: 'PH', widths: [20, 30, 50, 70, 100], def: 20, layout: 'filler', free: [10, 300] },
+  'corner-fill-base': { cat: 'overig', layer: 'base', short: 'CP', widths: [20, 30, 50, 70, 100], def: 20, layout: 'filler', free: [10, 300], cornerPair: true },
+  'corner-fill-wall': { cat: 'overig', layer: 'wall', short: 'CW', widths: [20, 30, 50, 70, 100], def: 20, layout: 'filler', h: 720, free: [10, 300], cornerPair: true },
+  'base-corner': { cat: 'overig', layer: 'base', short: 'HC', widths: [1150, 1250], def: 1250, layout: 'corner-base', depth: 650, options: ['plateau', 'shelf'] },
+  'wall-corner': { cat: 'boven', layer: 'wall', short: 'HX', widths: [600, 650], def: 650, layout: 'corner-wall', h: 910, square: true },
+  'base-drawer-door': { cat: 'onder', layer: 'base', short: 'LD', widths: [300, 400, 450, 500, 600], def: 600, layout: 'drawer-door' },
+  'base-drawers4': { cat: 'onder', layer: 'base', short: 'L4', widths: [300, 400, 450, 500, 600, 800, 900, 1000, 1200], def: 600, layout: 'drawers4' },
+  'base-pullout': { cat: 'onder', layer: 'base', short: 'AP', widths: [150, 200, 300], def: 200, layout: 'pullout' },
+  'base-waste': { cat: 'apparaat', layer: 'base', short: 'AV', widths: [450, 600], def: 600, layout: 'waste' },
+  'base-sink-drawers': { cat: 'apparaat', layer: 'base', short: 'SD', widths: [600, 800, 900, 1000], def: 800, layout: 'sink-drawers', fixtures: ['sink', 'tap'] },
+  'wall-glass': { cat: 'boven', layer: 'wall', short: 'VG', widths: [300, 400, 450, 500, 600, 800, 900], def: 600, layout: 'glass', h: 720 },
+  'wall-tall': { cat: 'boven', layer: 'wall', short: 'HT', widths: [300, 400, 500, 600, 800, 900], def: 600, layout: 'wdoor', h: 900 },
+  'wall-micro': { cat: 'apparaat', layer: 'wall', short: 'MG', widths: [600], def: 600, layout: 'micro', h: 450 },
+  'tall-oven-one': { cat: 'apparaat', layer: 'tall', short: 'OS', widths: [600], def: 600, layout: 'oven-one' },
+  'tall-cooler': { cat: 'apparaat', layer: 'tall', short: 'KR', widths: [600], def: 600, layout: 'cooler' },
+  'tall-freezer': { cat: 'apparaat', layer: 'tall', short: 'VZ', widths: [600], def: 600, layout: 'cooler' },
+  'tall-sbs': { cat: 'apparaat', layer: 'tall', short: 'AM', widths: [900, 1000], def: 900, layout: 'sbs' },
+  'tall-glass': { cat: 'hoog', layer: 'tall', short: 'GV', widths: [400, 500, 600], def: 500, layout: 'tall-glass' },
+  'base-wine': { cat: 'onder', layer: 'base', short: 'WJ', widths: [150, 300, 400], def: 300, layout: 'wine' },
+  'panel-base': { cat: 'overig', layer: 'base', short: 'ZU', widths: [20], def: 20, layout: 'filler', noTop: true },
+  'panel-wall': { cat: 'overig', layer: 'wall', short: 'ZB', widths: [20], def: 20, layout: 'filler', h: 720, noTop: true },
+  'panel-tall': { cat: 'overig', layer: 'tall', short: 'ZH', widths: [20], def: 20, layout: 'filler', noTop: true },
+  'panel-island': { cat: 'overig', layer: 'base', short: 'EI', widths: [600, 900, 1200, 1800, 2400], def: 1200, layout: 'filler', depth: 20, noTop: true },
+  'wall-chimney': { cat: 'apparaat', layer: 'wall', short: 'SK', widths: [600, 900, 1000], def: 900, layout: 'chimney', h: 720, depth: 480, fixtures: ['chimney'] },
+  'base-washer': { cat: 'apparaat', layer: 'base', short: 'WM', widths: [600], def: 600, layout: 'washer' },
 };
 
 export function famOf(item) { return FAMILIES[item.f]; }
@@ -42,10 +68,10 @@ export function famOf(item) { return FAMILIES[item.f]; }
 // Hoogte en diepte van een kast, afhankelijk van instellingen
 export function dims(item, s) {
   const F = FAMILIES[item.f];
-  if (F.layer === 'base') return { w: item.w, h: CARCASS_H, d: F.layout === 'filler' ? BASE_D : BASE_D, y: s.plinth };
-  if (F.layer === 'tall') return { w: item.w, h: s.wallTop - s.plinth, d: TALL_D, y: s.plinth };
+  if (F.layer === 'base') return { w: item.w, h: CARCASS_H, d: F.square ? item.w : (F.depth || BASE_D), y: s.plinth };
+  if (F.layer === 'tall') return { w: item.w, h: s.wallTop - s.plinth, d: F.depth || TALL_D, y: s.plinth };
   const h = F.h || 720;
-  return { w: item.w, h, d: F.depth || WALL_D, y: s.wallTop - h };
+  return { w: item.w, h, d: F.square ? item.w : (F.depth || WALL_D), y: s.wallTop - h };
 }
 
 // Fronten in mm, oorsprong linksonder van de kastvoorzijde.
@@ -88,6 +114,24 @@ export function frontsFor(item, s) {
       out.push({ x: g / 2, y: y + g / 2, w: w - g, h: h - y - g, kind: 'door', handle: (hinge === 'L' ? 'right' : 'left') + '-bottom' }); break; }
     case 'tall-doors': { const a = Math.min(h - 400, 1300); out.push({ x: g / 2, y: g / 2, w: w - g, h: a - g, kind: 'door', handle: (hinge === 'L' ? 'right' : 'left') + '-top' });
       out.push({ x: g / 2, y: a + g / 2, w: w - g, h: h - a - g, kind: 'door', handle: (hinge === 'L' ? 'right' : 'left') + '-bottom' }); break; }
+    case 'corner-base': { const door = item.w >= 1200 ? 600 : 500; const left = hinge !== 'R';
+      out.push({ x: (left ? w - door : 0) + g / 2, y: g / 2, w: door - g, h: h - g, kind: 'door', handle: (left ? 'left' : 'right') + '-top' });
+      out.push({ x: (left ? 0 : door) + g / 2, y: g / 2, w: w - door - g, h: h - g, kind: 'blind', handle: 'none' }); break; }
+    case 'corner-wall': doors(0, h, 1, '-bottom'); break;
+    case 'drawer-door': { const dh = 160; out.push({ x: g / 2, y: h - dh + g / 2, w: w - g, h: dh - g, kind: 'drawer', handle: 'top' }); doors(0, h - dh, w >= 800 ? 2 : 1, '-top'); break; }
+    case 'drawers4': rows([0.25, 0.25, 0.25, 0.25]); break;
+    case 'pullout': out.push({ x: g / 2, y: g / 2, w: w - g, h: h - g, kind: 'drawer', handle: 'top' }); break;
+    case 'waste': out.push({ x: g / 2, y: g / 2, w: w - g, h: h - g, kind: 'waste', handle: 'top' }); break;
+    case 'sink-drawers': rows([0.5, 0.5]); break;
+    case 'glass': doors(0, h, w >= 800 ? 2 : 1, '-bottom'); out.forEach(f => { if (f.kind === 'door') f.kind = 'glass'; }); break;
+    case 'micro': out.push({ x: g / 2, y: g / 2, w: w - g, h: h - g, kind: 'micro', handle: 'none' }); break;
+    case 'oven-one': { const dh = 300, ov = 595; out.push({ x: g / 2, y: g / 2, w: w - g, h: dh - g, kind: 'drawer', handle: 'top' }); out.push({ x: g / 2, y: dh + g / 2, w: w - g, h: ov - g, kind: 'oven', handle: 'none' }); out.push({ x: g / 2, y: dh + ov + g / 2, w: w - g, h: h - dh - ov - g, kind: 'door', handle: (hinge === 'L' ? 'right' : 'left') + '-bottom' }); break; }
+    case 'cooler': out.push({ x: g / 2, y: g / 2, w: w - g, h: h - g, kind: 'door', handle: (hinge === 'L' ? 'right' : 'left') + '-top' }); break;
+    case 'sbs': for (let i = 0; i < 2; i++) out.push({ x: i * w / 2 + g / 2, y: g / 2, w: w / 2 - g, h: h - g, kind: 'door', handle: (i === 0 ? 'right' : 'left') + '-top' }); break;
+    case 'tall-glass': { const a = Math.min(h - 400, 1300); out.push({ x: g / 2, y: g / 2, w: w - g, h: a - g, kind: 'glass', handle: (hinge === 'L' ? 'right' : 'left') + '-top' }); out.push({ x: g / 2, y: a + g / 2, w: w - g, h: h - a - g, kind: 'glass', handle: (hinge === 'L' ? 'right' : 'left') + '-bottom' }); break; }
+    case 'wine': out.push({ x: 0, y: 0, w, h, kind: 'wine', handle: 'none' }); break;
+    case 'chimney': out.push({ x: g / 2, y: g / 2, w: w - g, h: h * 0.45 - g, kind: 'panel', handle: 'none' }); break;
+    case 'washer': out.push({ x: g / 2, y: g / 2, w: w - g, h: h - g, kind: 'washer', handle: 'top' }); break;
   }
   return out;
 }

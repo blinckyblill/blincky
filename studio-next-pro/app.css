@@ -63,6 +63,9 @@ fieldset{border:1px solid var(--line);border-radius:var(--r);padding:8px 12px;di
 .parts table,#print table{width:100%;border-collapse:collapse;font-size:12px}.parts th,.parts td,#print th,#print td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}.parts th{color:var(--mut);font-weight:600}
 .cta{margin-top:16px;background:#faf5ea;border:1px solid #eadbbd;border-radius:var(--r);padding:12px}.cta p{margin:0 0 10px;font-size:13px}
 .disclaimer{margin-top:auto;padding-top:14px;font-size:11px;color:var(--mut)}
+.walllist{display:flex;flex-direction:column;gap:8px}
+.wallrow{display:grid;grid-template-columns:28px 1fr 1fr auto;gap:6px;align-items:end}
+.wallrow label{margin:0}
 .muted{color:var(--mut);font-size:13px}
 dialog{border:0;border-radius:16px;padding:20px;max-width:440px;width:calc(100% - 32px);box-shadow:0 20px 60px #0005}dialog::backdrop{background:#0006}
 .loadlist{list-style:none;padding:0;display:flex;flex-direction:column;gap:6px}.loadlist li{display:flex;gap:6px}.loadlist .btn.ghost{flex:1;justify-content:space-between}.loadlist small{color:var(--mut);font-weight:400}

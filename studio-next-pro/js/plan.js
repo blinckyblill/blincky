@@ -1,6 +1,6 @@
-import { FAMILIES, dims, frontsFor } from './catalog.js?v=3';
-import { runGeom, activeRuns, worktops } from './model.js?v=3';
-import { t } from './i18n.js?v=3';
+import { FAMILIES, dims, frontsFor } from './catalog.js?v=5';
+import { runGeom, activeRuns, worktops, roomGeom } from './model.js?v=5';
+import { t } from './i18n.js?v=5';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function dimLine(x1, y1, x2, y2, label, off, vertical) {
@@ -20,12 +20,25 @@ export function planSVG(st, sel, bad = [], forPrint = false) {
   const { W, D } = st.room; const pad = 650; const s = st.s;
   let o = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + (-pad) + ' ' + (-pad) + ' ' + (W + 2 * pad) + ' ' + (D + 2 * pad) + '" class="plansvg">';
   o += '<style>.dt{font:600 90px Inter,system-ui,sans-serif;fill:#5e4520}.lb{font:600 70px Inter,system-ui,sans-serif;fill:#333}.rl{font:700 80px Inter,system-ui,sans-serif;fill:#9a8a70;letter-spacing:4px}</style>';
-  o += '<rect x="0" y="0" width="' + W + '" height="' + D + '" fill="#faf8f4"/>';
-  // wanden
-  const wt = 100; const wallC = on => on ? '#3b3a38' : '#cfcac2';
-  o += '<rect x="' + (-wt) + '" y="' + (-wt) + '" width="' + (W + 2 * wt) + '" height="' + wt + '" fill="' + wallC(st.room.walls.A) + '"/>';
-  o += '<rect x="' + (-wt) + '" y="0" width="' + wt + '" height="' + D + '" fill="' + wallC(st.room.walls.B) + '"/>';
-  o += '<rect x="' + W + '" y="0" width="' + wt + '" height="' + D + '" fill="' + wallC(st.room.walls.C) + '"/>';
+  const geom = roomGeom(st);
+  const poly = geom.map(w => w.a[0] + ',' + w.a[1]).join(' ');
+  o += '<polygon points="' + poly + '" fill="#faf8f4"/>';
+  for (const w of geom) {
+    const col = w.cabs ? '#3b3a38' : '#cfcac2';
+    o += '<line data-wall="' + w.id + '" x1="' + w.a[0] + '" y1="' + w.a[1] + '" x2="' + w.b[0] + '" y2="' + w.b[1] + '" stroke="' + col + '" stroke-width="70" stroke-linecap="square"/>';
+    const mx = (w.a[0] + w.b[0]) / 2, my = (w.a[1] + w.b[1]) / 2;
+    const ox = -w.n[0] * 220, oy = -w.n[1] * 220;
+    o += '<text data-wall="' + w.id + '" x="' + (mx + ox) + '" y="' + (my + oy) + '" text-anchor="middle" class="dt">' + w.id + ' ' + Math.round(w.len) + '</text>';
+  }
+  for (const op of st.room.openings || []) {
+    const R = runGeom(st, op.wall); if (!R) continue;
+    const x1 = R.o[0] + R.dir[0] * op.p, y1 = R.o[1] + R.dir[1] * op.p;
+    const x2 = x1 + R.dir[0] * op.w, y2 = y1 + R.dir[1] * op.w;
+    const col = op.kind === 'window' ? '#7eb6d6' : op.kind === 'door' ? '#c9843a' : '#888';
+    o += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + col + '" stroke-width="36"/>';
+    const px = (x1 + x2) / 2 + R.n[0] * (op.d || 200) / 2, py = (y1 + y2) / 2 + R.n[1] * (op.d || 200) / 2;
+    if (op.kind !== 'door' && op.kind !== 'window') o += '<circle cx="' + px + '" cy="' + py + '" r="80" fill="' + col + '"/>';
+  }
   // werkbladen
   for (const seg of worktops(st)) {
     const R = runGeom(st, seg.r); const back = seg.r === 'I' ? -330 : 0;
@@ -49,6 +62,12 @@ export function planSVG(st, sel, bad = [], forPrint = false) {
     if (!isW) o += '<line x1="' + f1[0] + '" y1="' + f1[1] + '" x2="' + f2[0] + '" y2="' + f2[1] + '" stroke="' + stroke + '" stroke-width="24"/>';
     if (F.fixtures?.includes('sink')) o += '<rect x="' + (x + w / 2 - Math.min(w - 160, 760) / 2 * (R.dir[0] ? 1 : 0.6)) + '" y="' + (y + h / 2 - 220 * (R.dir[0] ? 1 : 1.6)) + '" width="' + (R.dir[0] ? Math.min(w - 160, 760) : 440) + '" height="' + (R.dir[0] ? 440 : Math.min(h - 160, 760)) + '" rx="40" fill="#cfd3d6" stroke="#8d9093" stroke-width="8"/>';
     if (F.fixtures?.includes('hob')) { const cx = x + w / 2, cy = y + h / 2; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => { o += '<circle cx="' + (cx + a * Math.min(w, h) * 0.22) + '" cy="' + (cy + b * Math.min(w, h) * 0.22) + '" r="' + Math.min(w, h) * 0.14 + '" fill="none" stroke="#333" stroke-width="10"/>'; }); }
+    if (F.layout === 'corner-base' && it.interior !== 'shelf') o += '<circle cx="' + (x + w * 0.35) + '" cy="' + (y + h * 0.45) + '" r="' + Math.min(w, h) * 0.22 + '" fill="none" stroke="#8a8378" stroke-width="8"/>';
+    if (F.layout === 'wine') [0.3, 0.5, 0.7].forEach(k => { o += '<circle cx="' + (x + w / 2) + '" cy="' + (y + h * k) + '" r="' + Math.min(w, h) * 0.12 + '" fill="none" stroke="#6d665c" stroke-width="6"/>'; });
+    if (F.layout === 'waste') [-1, 1].forEach(s => { o += '<circle cx="' + (x + w / 2 + s * w * 0.18) + '" cy="' + (y + h / 2) + '" r="' + Math.min(w, h) * 0.16 + '" fill="#d5d8da" stroke="#8d9093" stroke-width="6"/>'; });
+    if (F.layout === 'washer') o += '<circle cx="' + (x + w / 2) + '" cy="' + (y + h / 2) + '" r="' + Math.min(w, h) * 0.28 + '" fill="none" stroke="#333" stroke-width="8"/>';
+    if (F.layout === 'glass' || F.layout === 'tall-glass') o += '<line x1="' + x + '" y1="' + y + '" x2="' + (x + w) + '" y2="' + (y + h) + '" stroke="#9bb" stroke-width="6"/>';
+    if (F.fixtures?.includes('chimney')) o += '<rect x="' + (x + w * 0.3) + '" y="' + (y + h * 0.25) + '" width="' + w * 0.4 + '" height="' + h * 0.5 + '" fill="#c9cbcd" stroke="#666" stroke-width="6"/>';
     if (!isW && w > 220 && h > 220) o += '<text x="' + (x + w / 2) + '" y="' + (y + h / 2 + 25) + '" text-anchor="middle" class="lb">' + F.short + ' ' + Math.round(it.w / 10) + '</text>';
     o += '</g>';
   }
@@ -84,7 +103,7 @@ export function elevationSVG(st, r) {
     o += '<rect x="' + it.p + '" y="' + Y(d.y + d.h) + '" width="' + it.w + '" height="' + d.h + '" fill="#fff" stroke="#444" stroke-width="6"/>';
     for (const f of frontsFor(it, s)) {
       if (f.kind === 'open' || f.kind === 'shelf') continue;
-      const fill = f.kind === 'oven' || f.kind === 'micro' ? '#2a2a2a' : f.kind === 'blind' ? '#eee' : '#f4efe6';
+      const fill = f.kind === 'oven' || f.kind === 'micro' ? '#2a2a2a' : f.kind === 'blind' ? '#eee' : f.kind === 'glass' ? '#d5e4e8' : f.kind === 'washer' || f.kind === 'waste' ? '#eceae4' : '#f4efe6';
       o += '<rect x="' + (it.p + f.x) + '" y="' + Y(d.y + f.y + f.h) + '" width="' + f.w + '" height="' + f.h + '" fill="' + fill + '" stroke="#777" stroke-width="4"/>';
       if (f.kind === 'door' && f.handle !== 'none') { const hingeLeft = f.handle.startsWith('right'); const x0 = it.p + f.x, x1 = x0 + f.w, y0 = Y(d.y + f.y), y1 = Y(d.y + f.y + f.h);
         const hx = hingeLeft ? x0 : x1, ox = hingeLeft ? x1 : x0; o += '<polyline points="' + ox + ',' + y0 + ' ' + hx + ',' + (y0 + y1) / 2 + ' ' + ox + ',' + y1 + '" fill="none" stroke="#bbb" stroke-width="4" stroke-dasharray="20 14"/>'; }
